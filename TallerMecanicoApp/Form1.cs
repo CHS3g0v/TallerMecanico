@@ -1,6 +1,5 @@
 using System;
 using System.Data;
-using System.Data.SqlClient;
 using Microsoft.Data.SqlClient;
 using System.Drawing;
 using System.Windows.Forms;
@@ -9,7 +8,6 @@ namespace TallerMecanicoApp
 {
     public partial class Form1 : Form
     {
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
 
         public Form1()
         {
@@ -17,10 +15,9 @@ namespace TallerMecanicoApp
             ConfigurarVentana();
             ConstruirInterfazVisual();
             CargarDashboard();
-            CargarDatosDashboard();
         }
 
-        // Controles principales de la interfaz
+
         private Panel pnlMenu;
         private Panel pnlHeader;
         private Panel pnlContenido;
@@ -28,7 +25,6 @@ namespace TallerMecanicoApp
         private Button btnNuevaEntrada;
         private DataGridView dgvOrdenesActivas;
 
-        // Etiquetas para las Tarjetas KPI
         private Label lblCountAutos;
         private Label lblCountHoy;
         private Label lblCountListos;
@@ -37,7 +33,7 @@ namespace TallerMecanicoApp
 
         private void ConfigurarVentana()
         {
-            this.Text = "AutoFix Pro - Sistema de Taller Mecánico";
+            this.Text = "AutoFix - Sistema de Taller Mecánico";
             this.Size = new Size(1280, 720);
             this.MinimumSize = new Size(1024, 600);
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -251,7 +247,7 @@ namespace TallerMecanicoApp
 
         private void CargarDatosDashboard()
         {
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -259,7 +255,7 @@ namespace TallerMecanicoApp
 
                     // 1. Consultar cuántos autos están activos en el taller
                     string queryKPI = "SELECT COUNT(*) FROM OrdenesServicio WHERE Estado != 'Entregado'";
-                    SqlCommand cmdKPI = new SqlCommand(queryKPI, conexion);
+                    using SqlCommand cmdKPI = new SqlCommand(queryKPI, conexion);
                     int totalActivos = (int)cmdKPI.ExecuteScalar();
                     lblCountAutos.Text = totalActivos.ToString();
 
@@ -282,7 +278,7 @@ namespace TallerMecanicoApp
                         INNER JOIN Clientes c ON v.ClienteID = c.ClienteID
                         WHERE o.Estado != 'Entregado'";
 
-                    SqlDataAdapter adaptador = new SqlDataAdapter(queryGrid, conexion);
+                    using SqlDataAdapter adaptador = new SqlDataAdapter(queryGrid, conexion);
                     DataTable dt = new DataTable();
                     adaptador.Fill(dt);
                     dgvOrdenesActivas.DataSource = dt;

@@ -11,8 +11,6 @@ namespace TallerMecanicoApp
 {
     public partial class UC_Ordenes : UserControl
     {
-        // ⚠️ Asegúrate de usar tu cadena de conexión correcta
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
 
         private Label lblTitulo;
         private TextBox txtBuscarOrden;
@@ -74,7 +72,7 @@ namespace TallerMecanicoApp
         // Carga las órdenes haciendo JOIN con Vehículos y Clientes
         private void CargarOrdenes(string filtro)
         {
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -97,10 +95,10 @@ namespace TallerMecanicoApp
                            OR o.Estado LIKE @filtro
                         ORDER BY o.FechaEntrada DESC";
 
-                    SqlCommand cmd = new SqlCommand(query, conexion);
+                    using SqlCommand cmd = new SqlCommand(query, conexion);
                     cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
 
-                    SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
+                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
                     DataTable dt = new DataTable();
                     adaptador.Fill(dt);
                     dgvOrdenes.DataSource = dt;

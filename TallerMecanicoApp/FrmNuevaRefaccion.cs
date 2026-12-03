@@ -11,7 +11,6 @@ namespace TallerMecanicoApp
 {
     public partial class FrmNuevaRefaccion : Form
     {
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
 
         private TextBox txtCodigo;
         private TextBox txtNombre;
@@ -124,7 +123,7 @@ namespace TallerMecanicoApp
                 return;
             }
 
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -133,7 +132,7 @@ namespace TallerMecanicoApp
                         INSERT INTO Inventario (CodigoRefaccion, Nombre, StockActual, PrecioCompra, PrecioVenta, Ubicacion)
                         VALUES (@codigo, @nombre, @stock, @pCompra, @pVenta, @ubicacion)";
 
-                    SqlCommand cmd = new SqlCommand(query, conexion);
+                    using SqlCommand cmd = new SqlCommand(query, conexion);
                     cmd.Parameters.AddWithValue("@codigo", txtCodigo.Text.Trim().ToUpper());
                     cmd.Parameters.AddWithValue("@nombre", txtNombre.Text.Trim());
                     cmd.Parameters.AddWithValue("@stock", stock);

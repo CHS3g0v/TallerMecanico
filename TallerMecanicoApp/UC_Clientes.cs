@@ -1,5 +1,4 @@
 ﻿using Microsoft.Data.SqlClient;
-using System.Data.SqlClient;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -12,7 +11,6 @@ namespace TallerMecanicoApp
 {
     public partial class UC_Clientes : UserControl
     {
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
         private Label lblTitulo;
         private TextBox txtBuscarCliente;
         private Button btnNuevoCliente;
@@ -84,7 +82,7 @@ namespace TallerMecanicoApp
         // Método para cargar los clientes desde SQL Server (con o sin filtro)
         private void CargarClientes(string filtro)
         {
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -100,10 +98,10 @@ namespace TallerMecanicoApp
                         FROM Clientes
                         WHERE Nombre LIKE @filtro OR Apellido LIKE @filtro OR Telefono LIKE @filtro";
 
-                    SqlCommand cmd = new SqlCommand(query, conexion);
+                    using SqlCommand cmd = new SqlCommand(query, conexion);
                     cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
 
-                    SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
+                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
                     DataTable dt = new DataTable();
                     adaptador.Fill(dt);
                     dgvClientes.DataSource = dt;

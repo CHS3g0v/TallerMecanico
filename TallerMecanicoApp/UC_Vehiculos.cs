@@ -5,7 +5,6 @@ using System.Data;
 using System.Drawing;
 using System.Text;
 using Microsoft.Data.SqlClient;
-using System.Data.SqlClient;
 using System.Windows.Forms;
 
 namespace TallerMecanicoApp
@@ -13,7 +12,6 @@ namespace TallerMecanicoApp
     public partial class UC_Vehiculos : UserControl
     {
        
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
 
         private Label lblTitulo;
         private TextBox txtBuscarVehiculo;
@@ -88,7 +86,7 @@ namespace TallerMecanicoApp
         // Método para cargar los vehículos desde SQL Server haciendo JOIN con Clientes
         private void CargarVehiculos(string filtro)
         {
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -112,10 +110,10 @@ namespace TallerMecanicoApp
                            OR c.Nombre LIKE @filtro 
                            OR c.Apellido LIKE @filtro";
 
-                    SqlCommand cmd = new SqlCommand(query, conexion);
+                    using SqlCommand cmd = new SqlCommand(query, conexion);
                     cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
 
-                    SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
+                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
                     DataTable dt = new DataTable();
                     adaptador.Fill(dt);
                     dgvVehiculos.DataSource = dt;

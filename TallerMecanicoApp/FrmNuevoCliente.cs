@@ -11,7 +11,6 @@ namespace TallerMecanicoApp
 {
     public partial class FrmNuevoCliente : Form
     {
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
 
         // Controles visuales
         private TextBox txtNombre;
@@ -136,7 +135,7 @@ namespace TallerMecanicoApp
                 return;
             }
 
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -145,7 +144,7 @@ namespace TallerMecanicoApp
                         INSERT INTO Clientes (Nombre, Apellido, Telefono, Correo, Direccion) 
                         VALUES (@nombre, @apellido, @telefono, @correo, @direccion)";
 
-                    SqlCommand cmd = new SqlCommand(query, conexion);
+                    using SqlCommand cmd = new SqlCommand(query, conexion);
                     cmd.Parameters.AddWithValue("@nombre", txtNombre.Text.Trim());
                     cmd.Parameters.AddWithValue("@apellido", string.IsNullOrWhiteSpace(txtApellido.Text) ? (object)DBNull.Value : txtApellido.Text.Trim());
                     cmd.Parameters.AddWithValue("@telefono", txtTelefono.Text.Trim());

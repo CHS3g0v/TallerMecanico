@@ -12,7 +12,6 @@ namespace TallerMecanicoApp
     public partial class UC_Mantenimiento : UserControl
     {
         
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
 
         private Label lblTitulo;
         private TextBox txtBuscarMantenimiento;
@@ -84,7 +83,7 @@ namespace TallerMecanicoApp
         // =========================================================================
         private void CargarMantenimiento(string filtro)
         {
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -103,10 +102,10 @@ namespace TallerMecanicoApp
                            OR ServicioSugerido LIKE @filtro
                         ORDER BY Marca, Modelo, KilometrajeIntervalo ASC";
 
-                    SqlCommand cmd = new SqlCommand(query, conexion);
+                    using SqlCommand cmd = new SqlCommand(query, conexion);
                     cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
 
-                    SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
+                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
                     DataTable dt = new DataTable();
                     adaptador.Fill(dt);
                     dgvMantenimiento.DataSource = dt;

@@ -12,7 +12,6 @@ namespace TallerMecanicoApp
     public partial class UC_Inventario : UserControl
     {
    
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
 
         private Label lblTitulo;
         private TextBox txtBuscarInventario;
@@ -78,7 +77,7 @@ namespace TallerMecanicoApp
 
         private void CargarInventario(string filtro)
         {
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -98,10 +97,10 @@ namespace TallerMecanicoApp
                            OR Ubicacion LIKE @filtro
                         ORDER BY Nombre ASC";
 
-                    SqlCommand cmd = new SqlCommand(query, conexion);
+                    using SqlCommand cmd = new SqlCommand(query, conexion);
                     cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
 
-                    SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
+                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
                     DataTable dt = new DataTable();
                     adaptador.Fill(dt);
                     dgvInventario.DataSource = dt;

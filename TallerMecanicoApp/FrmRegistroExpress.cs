@@ -11,7 +11,6 @@ namespace TallerMecanicoApp
 {
     public partial class FrmRegistroExpress : Form
     {
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
         public int UltimoVehiculoIDCreado { get; private set; } = -1;
 
         private ComboBox cmbClientes;
@@ -63,15 +62,20 @@ namespace TallerMecanicoApp
 
         private void CargarClientesCombo()
         {
-            using (SqlConnection con = new SqlConnection(connectionString))
+            try
             {
+                using SqlConnection con = DbConfig.CrearConexion();
                 con.Open();
-                SqlDataAdapter da = new SqlDataAdapter("SELECT ClienteID, CONCAT(Nombre, ' ', Apellido) AS NombreCompleto FROM Clientes", con);
+                using SqlDataAdapter da = new SqlDataAdapter("SELECT ClienteID, CONCAT(Nombre, ' ', Apellido) AS NombreCompleto FROM Clientes", con);
                 DataTable dt = new DataTable();
                 da.Fill(dt);
                 cmbClientes.DataSource = dt;
                 cmbClientes.DisplayMember = "NombreCompleto";
                 cmbClientes.ValueMember = "ClienteID";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al cargar clientes: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -83,8 +87,9 @@ namespace TallerMecanicoApp
                 return;
             }
 
-            using (SqlConnection con = new SqlConnection(connectionString))
+            try
             {
+                using SqlConnection con = DbConfig.CrearConexion();
                 con.Open();
                 // SELECT SCOPE_IDENTITY() para capturar exactamente el ID autoincrementable que se acaba de generar
                 string query = @"
@@ -92,7 +97,7 @@ namespace TallerMecanicoApp
                     VALUES (@clienteID, @placa, @marca, @modelo, @anio, @color, @vin);
                     SELECT SCOPE_IDENTITY();";
 
-                SqlCommand cmd = new SqlCommand(query, con);
+                using SqlCommand cmd = new SqlCommand(query, con);
                 cmd.Parameters.AddWithValue("@clienteID", cmbClientes.SelectedValue);
                 cmd.Parameters.AddWithValue("@placa", txtPlaca.Text.Trim().ToUpper());
                 cmd.Parameters.AddWithValue("@marca", txtMarca.Text.Trim());
@@ -101,19 +106,16 @@ namespace TallerMecanicoApp
                 cmd.Parameters.AddWithValue("@color", txtColor.Text.Trim());
                 cmd.Parameters.AddWithValue("@vin", txtVin.Text.Trim().ToUpper());
 
-                try
-                {
-                    // Capturamos el ID autogenerado por SQL Server
-                    decimal idGenerado = Convert.ToDecimal(cmd.ExecuteScalar());
-                    UltimoVehiculoIDCreado = Convert.ToInt32(idGenerado);
+                // Capturamos el ID autogenerado por SQL Server
+                decimal idGenerado = Convert.ToDecimal(cmd.ExecuteScalar());
+                UltimoVehiculoIDCreado = Convert.ToInt32(idGenerado);
 
-                    this.DialogResult = DialogResult.OK;
-                    this.Close();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al registrar el vehículo: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+                this.DialogResult = DialogResult.OK;
+                this.Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al registrar el vehículo: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

@@ -11,8 +11,6 @@ namespace TallerMecanicoApp
 {
     public partial class FrmNuevaEntrada : Form
     {
-        // ⚠️ Asegúrate de usar tu cadena de conexión correcta
-        private string connectionString = "Server=(localdb)\\MSSQLLocalDB;Database=TallerMecanicoDB;Trusted_Connection=True;";
 
         // Controles visuales del formulario
         private ComboBox cmbVehiculos;
@@ -197,14 +195,14 @@ namespace TallerMecanicoApp
         // Llena el ComboBox con los vehículos existentes en la base de datos
         private void CargarVehiculosCombo(int seleccionarVehiculoID = -1)
         {
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
                     conexion.Open();
                     string query = "SELECT VehiculoID, CONCAT(Placa, ' - ', Marca, ' ', Modelo, ' (', Anio, ')') AS Descripcion FROM Vehiculos";
-                    SqlCommand cmd = new SqlCommand(query, conexion);
-                    SqlDataAdapter da = new SqlDataAdapter(cmd);
+                    using SqlCommand cmd = new SqlCommand(query, conexion);
+                    using SqlDataAdapter da = new SqlDataAdapter(cmd);
                     DataTable dt = new DataTable();
                     da.Fill(dt);
 
@@ -254,7 +252,7 @@ namespace TallerMecanicoApp
 
             int vehiculoID = Convert.ToInt32(cmbVehiculos.SelectedValue);
 
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -262,7 +260,7 @@ namespace TallerMecanicoApp
 
                     // Obtenemos primero la Marca y Modelo del vehículo seleccionado
                     string queryAuto = "SELECT Marca, Modelo FROM Vehiculos WHERE VehiculoID = @vehiculoID";
-                    SqlCommand cmdAuto = new SqlCommand(queryAuto, conexion);
+                    using SqlCommand cmdAuto = new SqlCommand(queryAuto, conexion);
                     cmdAuto.Parameters.AddWithValue("@vehiculoID", vehiculoID);
 
                     string marca = "";
@@ -283,7 +281,7 @@ namespace TallerMecanicoApp
                         WHERE Marca = @marca AND Modelo = @modelo AND KilometrajeIntervalo <= @km 
                         ORDER BY KilometrajeIntervalo DESC";
 
-                    SqlCommand cmdMant = new SqlCommand(queryMantenimiento, conexion);
+                    using SqlCommand cmdMant = new SqlCommand(queryMantenimiento, conexion);
                     cmdMant.Parameters.AddWithValue("@marca", marca);
                     cmdMant.Parameters.AddWithValue("@modelo", modelo);
                     cmdMant.Parameters.AddWithValue("@km", kmActual);
@@ -338,7 +336,7 @@ namespace TallerMecanicoApp
             string falla = txtFallaReportada.Text.Trim();
             string estado = cmbEstado.SelectedItem.ToString();
 
-            using (SqlConnection conexion = new SqlConnection(connectionString))
+            using (SqlConnection conexion = DbConfig.CrearConexion())
             {
                 try
                 {
@@ -347,7 +345,7 @@ namespace TallerMecanicoApp
                         INSERT INTO OrdenesServicio (VehiculoID, KilometrajeEntrada, FallaReportada, DiagnosticoTecnico, Estado) 
                         VALUES (@vehiculoID, @km, @falla, 'Pendiente de diagnóstico', @estado)";
 
-                    SqlCommand cmd = new SqlCommand(queryInsert, conexion);
+                    using SqlCommand cmd = new SqlCommand(queryInsert, conexion);
                     cmd.Parameters.AddWithValue("@vehiculoID", vehiculoID);
                     cmd.Parameters.AddWithValue("@km", kmEntrada);
                     cmd.Parameters.AddWithValue("@falla", falla);
