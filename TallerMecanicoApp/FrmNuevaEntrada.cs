@@ -1,8 +1,9 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using TallerMecanicoApp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
+using TallerMecanicoApp.Models;
+using TallerMecanicoApp.Services;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -11,6 +12,13 @@ namespace TallerMecanicoApp
 {
     public partial class FrmNuevaEntrada : Form
     {
+        private readonly VehiculosRepository vehiculos = new();
+        private readonly OrdenRepository ordenes = new();
+        private readonly MantenimientoRepository mantenimiento = new();
+
+        private List<(ReglaMantenimiento Regla, ServicioRealizado? UltimoServicio)>? planPreventivo;
+        private int? vehiculoDelPlan;
+        private bool cargandoVehiculos;
 
         // Controles visuales del formulario
         private ComboBox cmbVehiculos;
@@ -23,7 +31,7 @@ namespace TallerMecanicoApp
 
         // Panel y Label para mostrar las recomendaciones automáticas de la BD
         private Label lblRecomendacionTitulo;
-        private Label lblRecomendacionContenido;
+        private TextBox txtRecomendacionContenido = null!;
 
         public FrmNuevaEntrada()
         {
@@ -36,7 +44,7 @@ namespace TallerMecanicoApp
         private void ConfigurarVentana()
         {
             this.Text = "Registrar Nueva Entrada al Taller";
-            this.Size = new Size(550, 540);
+            this.Size = new Size(550, 600);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
@@ -80,8 +88,6 @@ namespace TallerMecanicoApp
             btnNuevoAutoExpress.Click += BtnNuevoAutoExpress_Click;
             btnNuevoAutoExpress.AccessibleName = "Registrar nuevo vehículo";
 
-            this.Controls.Add(lblVehiculo);
-            this.Controls.Add(cmbVehiculos);
             this.Controls.Add(btnNuevoAutoExpress);
 
             topActual += salto;
@@ -117,8 +123,9 @@ namespace TallerMecanicoApp
             cmbEstado.Size = new Size(310, 30);
             cmbEstado.Font = new Font("Segoe UI", 10);
             cmbEstado.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbEstado.Items.AddRange(new string[] { "Recibido", "En Diagnóstico", "En Reparación", "Listo para Entrega" });
-            cmbEstado.SelectedIndex = 0; // Predeterminado: Recibido
+            cmbEstado.Items.Add(EstadoOrden.Recibido.AValorSql());
+            cmbEstado.SelectedIndex = 0;
+            cmbEstado.Enabled = false;
             this.Controls.Add(lblEstado);
             this.Controls.Add(cmbEstado);
 
@@ -127,7 +134,7 @@ namespace TallerMecanicoApp
             // 5. CAJA DE RECOMENDACIÓN AUTOMÁTICA (SQL Server integration)
             Panel pnlRecomendacion = new Panel();
             pnlRecomendacion.Location = new Point(30, topActual);
-            pnlRecomendacion.Size = new Size(460, 80);
+            pnlRecomendacion.Size = new Size(460, 125);
             pnlRecomendacion.BackColor = Color.FromArgb(255, 243, 205); // Tono alerta suave (amarillo claro)
             pnlRecomendacion.BorderStyle = BorderStyle.FixedSingle;
 
@@ -139,17 +146,24 @@ namespace TallerMecanicoApp
             lblRecomendacionTitulo.Size = new Size(440, 20);
             pnlRecomendacion.Controls.Add(lblRecomendacionTitulo);
 
-            lblRecomendacionContenido = new Label();
-            lblRecomendacionContenido.Text = "Seleccione un vehículo e ingrese el kilometraje.";
-            lblRecomendacionContenido.Font = new Font("Segoe UI", 9);
-            lblRecomendacionContenido.ForeColor = Color.FromArgb(51, 51, 51);
-            lblRecomendacionContenido.Location = new Point(10, 30);
-            lblRecomendacionContenido.Size = new Size(440, 45);
-            pnlRecomendacion.Controls.Add(lblRecomendacionContenido);
+            txtRecomendacionContenido = new TextBox
+            {
+                Text = "Seleccione un vehículo e ingrese el kilometraje.",
+                AccessibleName = "Avisos de mantenimiento preventivo",
+                Location = new Point(10, 31),
+                Size = new Size(438, 82),
+                Font = new Font("Segoe UI", 9),
+                BackColor = pnlRecomendacion.BackColor,
+                ForeColor = Color.FromArgb(51, 51, 51),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical
+            };
+            pnlRecomendacion.Controls.Add(txtRecomendacionContenido);
 
             this.Controls.Add(pnlRecomendacion);
 
-            topActual += 95;
+            topActual += 140;
 
             // 6. Botones de Acción (Guardar y Cancelar)
             btnGuardar = new Button();
@@ -188,47 +202,41 @@ namespace TallerMecanicoApp
             return lbl;
         }
 
-        // =========================================================================
-        // LÓGICA DE DATOS Y CONEXIÓN A SQL SERVER
-        // =========================================================================
-
-        // Llena el ComboBox con los vehículos existentes en la base de datos
-        private void CargarVehiculosCombo(int seleccionarVehiculoID = -1)
+        private void CargarVehiculosCombo(int seleccionarVehiculoId = -1)
         {
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            cargandoVehiculos = true;
+            try
             {
-                try
+                cmbVehiculos.DisplayMember = "Descripcion";
+                cmbVehiculos.ValueMember = "VehiculoID";
+                cmbVehiculos.DataSource = vehiculos.ObtenerParaSeleccion();
+                if (seleccionarVehiculoId > 0)
                 {
-                    conexion.Open();
-                    string query = "SELECT VehiculoID, CONCAT(Placa, ' - ', Marca, ' ', Modelo, ' (', Anio, ')') AS Descripcion FROM Vehiculos";
-                    using SqlCommand cmd = new SqlCommand(query, conexion);
-                    using SqlDataAdapter da = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    da.Fill(dt);
-
-                    cmbVehiculos.DataSource = dt;
-                    cmbVehiculos.DisplayMember = "Descripcion";
-                    cmbVehiculos.ValueMember = "VehiculoID";
-
-                    // Si le pasamos un ID específico, lo selecciona automáticamente en la lista
-                    if (seleccionarVehiculoID != -1)
-                    {
-                        cmbVehiculos.SelectedValue = seleccionarVehiculoID;
-                    }
-                    else
-                    {
-                        cmbVehiculos.SelectedIndex = -1;
-                    }
+                    cmbVehiculos.SelectedValue = seleccionarVehiculoId;
                 }
-                catch (Exception ex)
+                else
                 {
-                    MessageBox.Show("Error al cargar los vehículos: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    cmbVehiculos.SelectedIndex = -1;
                 }
             }
+            catch (Exception ex)
+            {
+                cmbVehiculos.DataSource = null;
+                MessageBox.Show("Error al cargar los vehículos: " + ex.Message, "Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                cargandoVehiculos = false;
+                vehiculoDelPlan = null;
+                planPreventivo = null;
+            }
+
+            VerificarRecomendacionMantenimiento();
         }
 
         // ➕ Evento del botón exprés para registrar un vehículo nuevo al vuelo
-        private void BtnNuevoAutoExpress_Click(object sender, EventArgs e)
+        private void BtnNuevoAutoExpress_Click(object? sender, EventArgs e)
         {
             using (FrmRegistroExpress frmExpress = new FrmRegistroExpress())
             {
@@ -241,126 +249,100 @@ namespace TallerMecanicoApp
             }
         }
 
-        // Consulta inteligente a SQL Server para buscar si el vehículo requiere mantenimiento preventivo
         private void VerificarRecomendacionMantenimiento()
         {
-            if (cmbVehiculos.SelectedValue == null || !int.TryParse(txtKilometraje.Text.Trim(), out int kmActual))
+            if (cargandoVehiculos)
             {
-                lblRecomendacionContenido.Text = "Ingrese un kilometraje válido para verificar el mantenimiento.";
                 return;
             }
 
-            int vehiculoID = Convert.ToInt32(cmbVehiculos.SelectedValue);
-
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            if (cmbVehiculos.SelectedValue is not int vehiculoId ||
+                !int.TryParse(txtKilometraje.Text.Trim(), out int kilometraje) || kilometraje < 0)
             {
-                try
+                txtRecomendacionContenido.Text = "Seleccione un vehículo e ingrese un kilometraje mayor o igual a cero.";
+                return;
+            }
+
+            try
+            {
+                if (vehiculoDelPlan != vehiculoId || planPreventivo is null)
                 {
-                    conexion.Open();
-
-                    // Obtenemos primero la Marca y Modelo del vehículo seleccionado
-                    string queryAuto = "SELECT Marca, Modelo FROM Vehiculos WHERE VehiculoID = @vehiculoID";
-                    using SqlCommand cmdAuto = new SqlCommand(queryAuto, conexion);
-                    cmdAuto.Parameters.AddWithValue("@vehiculoID", vehiculoID);
-
-                    string marca = "";
-                    string modelo = "";
-                    using (SqlDataReader reader = cmdAuto.ExecuteReader())
-                    {
-                        if (reader.Read())
-                        {
-                            marca = reader["Marca"].ToString();
-                            modelo = reader["Modelo"].ToString();
-                        }
-                    }
-
-                    // Consultamos el catálogo de mantenimiento preventivo para ese auto y kilometraje cercano
-                    string queryMantenimiento = @"
-                        SELECT TOP 1 ServicioSugerido, RefaccionesRequeridas 
-                        FROM CatalogoMantenimiento 
-                        WHERE Marca = @marca AND Modelo = @modelo AND KilometrajeIntervalo <= @km 
-                        ORDER BY KilometrajeIntervalo DESC";
-
-                    using SqlCommand cmdMant = new SqlCommand(queryMantenimiento, conexion);
-                    cmdMant.Parameters.AddWithValue("@marca", marca);
-                    cmdMant.Parameters.AddWithValue("@modelo", modelo);
-                    cmdMant.Parameters.AddWithValue("@km", kmActual);
-
-                    using (SqlDataReader readerMant = cmdMant.ExecuteReader())
-                    {
-                        if (readerMant.Read())
-                        {
-                            string servicio = readerMant["ServicioSugerido"].ToString();
-                            string refacciones = readerMant["RefaccionesRequeridas"].ToString();
-                            lblRecomendacionContenido.Text = $"• Servicio: {servicio}\n• Refacciones: {refacciones}";
-                        }
-                        else
-                        {
-                            lblRecomendacionContenido.Text = "No hay mantenimientos preventivos programados para este kilometraje.";
-                        }
-                    }
+                    planPreventivo = mantenimiento.ObtenerPlan(vehiculoId);
+                    vehiculoDelPlan = vehiculoId;
                 }
-                catch (Exception ex)
+
+                if (planPreventivo.Count == 0)
                 {
-                    lblRecomendacionContenido.Text = "Error al consultar recomendaciones.";
+                    txtRecomendacionContenido.Text = "No hay reglas de mantenimiento para la marca y el modelo del vehículo.";
+                    return;
                 }
+
+                var avisos = ServicioMantenimientoPreventivo.Evaluar(planPreventivo, kilometraje);
+                txtRecomendacionContenido.Text = avisos.Count == 0
+                    ? "No hay servicios próximos ni vencidos a este kilometraje."
+                    : string.Join(Environment.NewLine + Environment.NewLine, avisos.Select(FormatearAviso));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex);
+                txtRecomendacionContenido.Text = "No se pudieron consultar las recomendaciones de mantenimiento.";
             }
         }
 
-        private void CmbVehiculos_SelectedIndexChanged(object sender, EventArgs e)
+        private static string FormatearAviso(AvisoMantenimiento aviso)
+        {
+            long restantes = aviso.KilometrosRestantes;
+            string estado = restantes switch
+            {
+                < 0 => $"Vencido hace {-restantes:N0} km",
+                0 => "Vence ahora",
+                _ => $"Próximo en {restantes:N0} km"
+            };
+            string historial = aviso.TieneHistorial ? "" : " · Sin historial, calculado desde 0 km";
+            return $"{estado}: {aviso.Regla.ServicioSugerido} (objetivo: {aviso.KilometrajeObjetivo:N0} km){historial}" +
+                $"{Environment.NewLine}Refacciones: {aviso.Regla.RefaccionesRequeridas}";
+        }
+
+        private void CmbVehiculos_SelectedIndexChanged(object? sender, EventArgs e)
         {
             VerificarRecomendacionMantenimiento();
         }
 
-        private void TxtKilometraje_TextChanged(object sender, EventArgs e)
+        private void TxtKilometraje_TextChanged(object? sender, EventArgs e)
         {
             VerificarRecomendacionMantenimiento();
         }
 
-        // Botón para guardar la nueva orden de servicio en la base de datos
-        private void BtnGuardar_Click(object sender, EventArgs e)
+        private void BtnGuardar_Click(object? sender, EventArgs e)
         {
-            if (cmbVehiculos.SelectedIndex == -1 || string.IsNullOrWhiteSpace(txtKilometraje.Text) || string.IsNullOrWhiteSpace(txtFallaReportada.Text))
+            if (cmbVehiculos.SelectedValue is not int vehiculoId || cmbEstado.SelectedItem is not string estado ||
+                string.IsNullOrWhiteSpace(txtFallaReportada.Text))
             {
-                MessageBox.Show("Por favor, complete todos los campos obligatorios.", "Campos incompletos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Seleccione el vehículo y el estado, y capture la falla reportada.",
+                    "Campos incompletos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (!int.TryParse(txtKilometraje.Text.Trim(), out int kmEntrada))
+            if (!int.TryParse(txtKilometraje.Text.Trim(), out int kilometraje) || kilometraje < 0)
             {
-                MessageBox.Show("El kilometraje debe ser un número válido.", "Error de formato", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("El kilometraje debe ser un número entero mayor o igual a cero.",
+                    "Kilometraje no válido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            int vehiculoID = Convert.ToInt32(cmbVehiculos.SelectedValue);
-            string falla = txtFallaReportada.Text.Trim();
-            string estado = cmbEstado.SelectedItem.ToString();
-
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            try
             {
-                try
-                {
-                    conexion.Open();
-                    string queryInsert = @"
-                        INSERT INTO OrdenesServicio (VehiculoID, KilometrajeEntrada, FallaReportada, DiagnosticoTecnico, Estado) 
-                        VALUES (@vehiculoID, @km, @falla, 'Pendiente de diagnóstico', @estado)";
-
-                    using SqlCommand cmd = new SqlCommand(queryInsert, conexion);
-                    cmd.Parameters.AddWithValue("@vehiculoID", vehiculoID);
-                    cmd.Parameters.AddWithValue("@km", kmEntrada);
-                    cmd.Parameters.AddWithValue("@falla", falla);
-                    cmd.Parameters.AddWithValue("@estado", estado);
-
-                    cmd.ExecuteNonQuery();
-
-                    MessageBox.Show("¡Orden de servicio registrada exitosamente!", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    this.DialogResult = DialogResult.OK; // Indica que se guardó correctamente
-                    this.Close();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al registrar la orden: " + ex.Message, "Error de Base de Datos", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+                ordenes.RegistrarEntrada(vehiculoId, kilometraje, txtFallaReportada.Text,
+                    EstadoOrdenSql.DesdeValorSql(estado));
+                MessageBox.Show("¡Orden de servicio registrada exitosamente!", "Éxito",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al registrar la orden: " + ex.Message, "Error de base de datos",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

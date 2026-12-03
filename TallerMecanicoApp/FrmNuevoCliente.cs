@@ -1,8 +1,7 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using TallerMecanicoApp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -11,6 +10,7 @@ namespace TallerMecanicoApp
 {
     public partial class FrmNuevoCliente : Form
     {
+        private readonly ClientesRepository repositorio = new();
 
         // Controles visuales
         private TextBox txtNombre;
@@ -123,44 +123,28 @@ namespace TallerMecanicoApp
             top += salto;
         }
 
-        // =========================================================================
-        // LÓGICA DE INSERCIÓN EN SQL SERVER
-        // =========================================================================
-        private void BtnGuardar_Click(object sender, EventArgs e)
+        private void BtnGuardar_Click(object? sender, EventArgs e)
         {
-            // Validaciones básicas de campos obligatorios
             if (string.IsNullOrWhiteSpace(txtNombre.Text) || string.IsNullOrWhiteSpace(txtTelefono.Text))
             {
-                MessageBox.Show("El Nombre y el Teléfono son obligatorios.", "Campos incompletos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("El nombre y el teléfono son obligatorios.", "Campos incompletos",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            try
             {
-                try
-                {
-                    conexion.Open();
-                    string query = @"
-                        INSERT INTO Clientes (Nombre, Apellido, Telefono, Correo, Direccion) 
-                        VALUES (@nombre, @apellido, @telefono, @correo, @direccion)";
-
-                    using SqlCommand cmd = new SqlCommand(query, conexion);
-                    cmd.Parameters.AddWithValue("@nombre", txtNombre.Text.Trim());
-                    cmd.Parameters.AddWithValue("@apellido", string.IsNullOrWhiteSpace(txtApellido.Text) ? (object)DBNull.Value : txtApellido.Text.Trim());
-                    cmd.Parameters.AddWithValue("@telefono", txtTelefono.Text.Trim());
-                    cmd.Parameters.AddWithValue("@correo", string.IsNullOrWhiteSpace(txtCorreo.Text) ? (object)DBNull.Value : txtCorreo.Text.Trim());
-                    cmd.Parameters.AddWithValue("@direccion", string.IsNullOrWhiteSpace(txtDireccion.Text) ? (object)DBNull.Value : txtDireccion.Text.Trim());
-
-                    cmd.ExecuteNonQuery();
-
-                    MessageBox.Show("¡Cliente registrado exitosamente!", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    this.DialogResult = DialogResult.OK; // Indica que se guardó correctamente
-                    this.Close();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al guardar el cliente: " + ex.Message, "Error de Base de Datos", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+                repositorio.Registrar(txtNombre.Text, txtApellido.Text, txtTelefono.Text,
+                    txtCorreo.Text, txtDireccion.Text);
+                MessageBox.Show("¡Cliente registrado exitosamente!", "Éxito",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al guardar el cliente: " + ex.Message, "Error de base de datos",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

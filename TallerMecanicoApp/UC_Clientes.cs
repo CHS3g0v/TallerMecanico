@@ -1,8 +1,7 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using TallerMecanicoApp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -11,6 +10,7 @@ namespace TallerMecanicoApp
 {
     public partial class UC_Clientes : UserControl
     {
+        private readonly ClientesRepository repositorio = new();
         private Label lblTitulo;
         private TextBox txtBuscarCliente;
         private Button btnNuevoCliente;
@@ -79,37 +79,16 @@ namespace TallerMecanicoApp
 
         
 
-        // Método para cargar los clientes desde SQL Server (con o sin filtro)
         private void CargarClientes(string filtro)
         {
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            try
             {
-                try
-                {
-                    conexion.Open();
-                    string query = @"
-                        SELECT 
-                            ClienteID AS [ID],
-                            Nombre AS [Nombre],
-                            Apellido AS [Apellido],
-                            Telefono AS [Teléfono],
-                            Correo AS [Correo Electrónico],
-                            Direccion AS [Dirección]
-                        FROM Clientes
-                        WHERE Nombre LIKE @filtro OR Apellido LIKE @filtro OR Telefono LIKE @filtro";
-
-                    using SqlCommand cmd = new SqlCommand(query, conexion);
-                    cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
-
-                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    adaptador.Fill(dt);
-                    dgvClientes.DataSource = dt;
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al cargar los clientes: " + ex.Message, "Error de Conexión", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
+                dgvClientes.DataSource = repositorio.Buscar(filtro);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al cargar los clientes: " + ex.Message, "Error de Conexión",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

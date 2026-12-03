@@ -1,16 +1,16 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Text;
-using Microsoft.Data.SqlClient;
+using TallerMecanicoApp.Repositories;
 using System.Windows.Forms;
 
 namespace TallerMecanicoApp
 {
     public partial class UC_Vehiculos : UserControl
     {
+        private readonly VehiculosRepository repositorio = new();
        
 
         private Label lblTitulo;
@@ -83,45 +83,16 @@ namespace TallerMecanicoApp
         // LÓGICA DE BASE DE DATOS Y EVENTOS
         // =========================================================================
 
-        // Método para cargar los vehículos desde SQL Server haciendo JOIN con Clientes
         private void CargarVehiculos(string filtro)
         {
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            try
             {
-                try
-                {
-                    conexion.Open();
-                    string query = @"
-                        SELECT 
-                            v.VehiculoID AS [ID],
-                            v.Placa AS [Placa],
-                            v.Marca AS [Marca],
-                            v.Modelo AS [Modelo],
-                            v.Anio AS [Año],
-                            v.Color AS [Color],
-                            v.VIN AS [Número VIN],
-                            CONCAT(c.Nombre, ' ', c.Apellido) AS [Dueño]
-                        FROM Vehiculos v
-                        INNER JOIN Clientes c ON v.ClienteID = c.ClienteID
-                        WHERE v.Placa LIKE @filtro 
-                           OR v.Marca LIKE @filtro 
-                           OR v.Modelo LIKE @filtro 
-                           OR v.VIN LIKE @filtro 
-                           OR c.Nombre LIKE @filtro 
-                           OR c.Apellido LIKE @filtro";
-
-                    using SqlCommand cmd = new SqlCommand(query, conexion);
-                    cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
-
-                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    adaptador.Fill(dt);
-                    dgvVehiculos.DataSource = dt;
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al cargar los vehículos: " + ex.Message, "Error de Conexión", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
+                dgvVehiculos.DataSource = repositorio.Buscar(filtro);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al cargar los vehículos: " + ex.Message, "Error de Conexión",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

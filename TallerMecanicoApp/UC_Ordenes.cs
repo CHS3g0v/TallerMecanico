@@ -1,131 +1,106 @@
-﻿using Microsoft.Data.SqlClient;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Text;
-using System.Windows.Forms;
+﻿using System.Data;
+using TallerMecanicoApp.Repositories;
 
 namespace TallerMecanicoApp
 {
     public partial class UC_Ordenes : UserControl
     {
-
-        private Label lblTitulo;
-        private TextBox txtBuscarOrden;
-        private Button btnNuevaEntrada;
-        private DataGridView dgvOrdenes;
+        private readonly OrdenRepository repositorio = new();
+        private readonly TextBox txtBuscarOrden = new();
+        private readonly Button btnAbrirDetalle = new();
+        private readonly DataGridView dgvOrdenes = new();
 
         public UC_Ordenes()
         {
             InitializeComponent();
             ConstruirInterfazOrdenes();
-            CargarOrdenes("");
+            CargarOrdenes();
         }
 
-        // =========================================================================
-        // DISEÑO PROGRAMÁTICO DE LA VISTA DE ÓRDENES
-        // =========================================================================
         private void ConstruirInterfazOrdenes()
         {
-            // Configuración base del UserControl
-            this.Size = new Size(1060, 650);
-            this.BackColor = Color.FromArgb(240, 243, 246);
+            Size = new Size(1060, 650);
+            BackColor = Color.FromArgb(240, 243, 246);
 
-            // TÍTULO DE LA SECCIÓN
-            lblTitulo = new Label();
-            lblTitulo.Text = "📝 Gestión de Órdenes de Servicio";
-            lblTitulo.Font = new Font("Segoe UI", 16, FontStyle.Bold);
-            lblTitulo.ForeColor = Color.FromArgb(30, 35, 45);
-            lblTitulo.Location = new Point(30, 25);
-            lblTitulo.AutoSize = true;
-            this.Controls.Add(lblTitulo);
+            var lblTitulo = new Label
+            {
+                Text = "📝 Gestión de Órdenes de Servicio",
+                Font = new Font("Segoe UI", 16, FontStyle.Bold),
+                ForeColor = Color.FromArgb(30, 35, 45),
+                Location = new Point(30, 25),
+                AutoSize = true
+            };
 
-            // BUSCADOR RÁPIDO
-            txtBuscarOrden = new TextBox();
             txtBuscarOrden.Location = new Point(30, 75);
             txtBuscarOrden.Size = new Size(350, 30);
             txtBuscarOrden.Font = new Font("Segoe UI", 11);
             txtBuscarOrden.PlaceholderText = "🔎 Buscar por Placa, Cliente o Estado...";
-            txtBuscarOrden.TextChanged += TxtBuscarOrden_TextChanged;
-            this.Controls.Add(txtBuscarOrden);
+            txtBuscarOrden.TextChanged += (_, _) => CargarOrdenes();
 
-           
-            // TABLA DE ÓRDENES (DATAGRIDVIEW)
-            dgvOrdenes = new DataGridView();
+            btnAbrirDetalle.Text = "Abrir detalle";
+            btnAbrirDetalle.Location = new Point(395, 73);
+            btnAbrirDetalle.Size = new Size(125, 32);
+            btnAbrirDetalle.Enabled = false;
+            btnAbrirDetalle.Click += (_, _) => AbrirDetalle(dgvOrdenes.CurrentRow);
+
             dgvOrdenes.Location = new Point(30, 135);
-            dgvOrdenes.Size = new Size(this.Width - 60, this.Height - 165);
+            dgvOrdenes.Size = new Size(Width - 60, Height - 165);
             dgvOrdenes.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvOrdenes.BackgroundColor = Color.White;
             dgvOrdenes.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvOrdenes.ReadOnly = true;
+            dgvOrdenes.AllowUserToAddRows = false;
+            dgvOrdenes.MultiSelect = false;
             dgvOrdenes.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvOrdenes.RowHeadersVisible = false;
-            this.Controls.Add(dgvOrdenes);
+            dgvOrdenes.SelectionChanged += (_, _) => btnAbrirDetalle.Enabled = dgvOrdenes.CurrentRow is not null;
+            dgvOrdenes.CellDoubleClick += (_, e) =>
+            {
+                if (e.RowIndex >= 0 && e.RowIndex < dgvOrdenes.Rows.Count)
+                {
+                    AbrirDetalle(dgvOrdenes.Rows[e.RowIndex]);
+                }
+            };
+            dgvOrdenes.KeyDown += (_, e) =>
+            {
+                if (e.KeyCode == Keys.Enter && dgvOrdenes.CurrentRow is DataGridViewRow fila)
+                {
+                    e.SuppressKeyPress = true;
+                    AbrirDetalle(fila);
+                }
+            };
+
+            Controls.AddRange([lblTitulo, txtBuscarOrden, btnAbrirDetalle, dgvOrdenes]);
         }
 
-        // =========================================================================
-        // LÓGICA DE BASE DE DATOS Y EVENTOS
-        // =========================================================================
-
-        // Carga las órdenes haciendo JOIN con Vehículos y Clientes
-        private void CargarOrdenes(string filtro)
+        private void CargarOrdenes()
         {
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            try
             {
-                try
-                {
-                    conexion.Open();
-                    string query = @"
-                        SELECT 
-                            o.OrdenID AS [Nº Orden],
-                            v.Placa AS [Placa Vehículo],
-                            CONCAT(c.Nombre, ' ', c.Apellido) AS [Cliente],
-                            o.KilometrajeEntrada AS [KM Entrada],
-                            o.FallaReportada AS [Falla Reportada],
-                            o.Estado AS [Estado],
-                            o.FechaEntrada AS [Fecha de Entrada]
-                        FROM OrdenesServicio o
-                        INNER JOIN Vehiculos v ON o.VehiculoID = v.VehiculoID
-                        INNER JOIN Clientes c ON v.ClienteID = c.ClienteID
-                        WHERE v.Placa LIKE @filtro 
-                           OR c.Nombre LIKE @filtro 
-                           OR c.Apellido LIKE @filtro 
-                           OR o.Estado LIKE @filtro
-                        ORDER BY o.FechaEntrada DESC";
-
-                    using SqlCommand cmd = new SqlCommand(query, conexion);
-                    cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
-
-                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    adaptador.Fill(dt);
-                    dgvOrdenes.DataSource = dt;
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al cargar las órdenes de servicio: " + ex.Message, "Error de Conexión", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
+                dgvOrdenes.DataSource = repositorio.Buscar(txtBuscarOrden.Text);
+                btnAbrirDetalle.Enabled = dgvOrdenes.CurrentRow is not null;
+            }
+            catch (Exception ex)
+            {
+                dgvOrdenes.DataSource = null;
+                btnAbrirDetalle.Enabled = false;
+                MessageBox.Show("Error al cargar las órdenes de servicio: " + ex.Message,
+                    "Error de conexión", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
-        // Filtrado en tiempo real
-        private void TxtBuscarOrden_TextChanged(object sender, EventArgs e)
+        private void AbrirDetalle(DataGridViewRow? fila)
         {
-            CargarOrdenes(txtBuscarOrden.Text.Trim());
-        }
-
-        // Abre el formulario de Nueva Entrada que programamos anteriormente
-        private void BtnNuevaEntrada_Click(object sender, EventArgs e)
-        {
-            using (FrmNuevaEntrada frm = new FrmNuevaEntrada())
+            if (fila?.DataBoundItem is not DataRowView datos || datos["Nº Orden"] is not int ordenId)
             {
-                if (frm.ShowDialog() == DialogResult.OK)
-                {
-                    // Si se guardó con éxito, actualizamos la tabla de órdenes al instante
-                    CargarOrdenes("");
-                }
+                return;
+            }
+
+            using var detalle = new FrmDetalleOrden(ordenId);
+            detalle.ShowDialog(this);
+            if (detalle.HayCambios)
+            {
+                CargarOrdenes();
             }
         }
     }

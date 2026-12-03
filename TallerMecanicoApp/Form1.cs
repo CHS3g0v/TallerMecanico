@@ -1,6 +1,6 @@
 using System;
 using System.Data;
-using Microsoft.Data.SqlClient;
+using TallerMecanicoApp.Repositories;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -8,6 +8,7 @@ namespace TallerMecanicoApp
 {
     public partial class Form1 : Form
     {
+        private readonly OrdenRepository ordenes = new();
 
         public Form1()
         {
@@ -23,11 +24,11 @@ namespace TallerMecanicoApp
         private Panel pnlContenido;
         private TextBox txtBuscadorGlobal;
         private Button btnNuevaEntrada;
-        private DataGridView dgvOrdenesActivas;
+        private DataGridView? dgvOrdenesActivas;
 
-        private Label lblCountAutos;
-        private Label lblCountHoy;
-        private Label lblCountListos;
+        private Label? lblCountAutos;
+        private Label? lblCountHoy;
+        private Label? lblCountListos;
 
         
 
@@ -149,7 +150,7 @@ namespace TallerMecanicoApp
             tarjeta.Controls.Add(lblTitulo);
 
             lblValor = new Label();
-            lblValor.Text = "0";
+            lblValor.Text = "—";
             lblValor.Location = new Point(20, 40);
             lblValor.Size = new Size(180, 35);
             lblValor.Font = new Font("Segoe UI", 18, FontStyle.Bold);
@@ -159,10 +160,9 @@ namespace TallerMecanicoApp
             return tarjeta;
         }
 
-        //DISEÑO DEL DASHBOARD PARA VOLVERLO A CARGAR DESDE EL MENU LATERAL (HAY QUE SIMPLIFICARLO, PERO ME DA HUEVA PENSARLE XD)
         private void CargarDashboard()
         {
-            pnlContenido.Controls.Clear();
+            LimpiarPanelPrincipal();
             // Resumen superior
             Panel tarjeta1 = CrearTarjetaKPI("Autos en Taller", out lblCountAutos, 30, 20, Color.FromArgb(0, 123, 255));
             Panel tarjeta2 = CrearTarjetaKPI("Entradas Hoy", out lblCountHoy, 270, 20, Color.FromArgb(40, 167, 69));
@@ -170,7 +170,14 @@ namespace TallerMecanicoApp
             pnlContenido.Controls.Add(tarjeta1);
             pnlContenido.Controls.Add(tarjeta2);
             pnlContenido.Controls.Add(tarjeta3);
-            // Tabla de Órdenes Activas (el DataGridView)
+            var lblOrdenes = new Label
+            {
+                Text = "Órdenes activas · Doble clic o Enter para abrir el detalle",
+                Location = new Point(30, 118),
+                AutoSize = true
+            };
+            pnlContenido.Controls.Add(lblOrdenes);
+
             dgvOrdenesActivas = new DataGridView();
             dgvOrdenesActivas.Location = new Point(30, 140);
             dgvOrdenesActivas.Size = new Size(pnlContenido.Width - 60, pnlContenido.Height - 170);
@@ -178,6 +185,17 @@ namespace TallerMecanicoApp
             dgvOrdenesActivas.BackgroundColor = Color.White;
             dgvOrdenesActivas.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvOrdenesActivas.ReadOnly = true;
+            dgvOrdenesActivas.AllowUserToAddRows = false;
+            dgvOrdenesActivas.MultiSelect = false;
+            dgvOrdenesActivas.CellDoubleClick += (_, e) => AbrirOrdenActiva(e.RowIndex);
+            dgvOrdenesActivas.KeyDown += (_, e) =>
+            {
+                if (e.KeyCode == Keys.Enter && dgvOrdenesActivas?.CurrentRow is DataGridViewRow fila)
+                {
+                    e.SuppressKeyPress = true;
+                    AbrirOrdenActiva(fila.Index);
+                }
+            };
             dgvOrdenesActivas.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             pnlContenido.Controls.Add(dgvOrdenesActivas);
             CargarDatosDashboard();
@@ -187,118 +205,113 @@ namespace TallerMecanicoApp
 
         //FUNCION DE LOS BOTONES DE MENU LATERAL
 
-        private void BtnMenu_Click(object sender, EventArgs e)
+        private void BtnMenu_Click(object? sender, EventArgs e)
         {
-            // Identificar cuál botón fue presionado
-            Button btnPresionado = (Button)sender;
-            string textoBoton = btnPresionado.Text;
-            pnlContenido.Controls.Clear();
-
-            // Dependiendo del botón se abre un apartado
-            if (textoBoton.Contains("Dashboard"))
+            if (sender is not Button boton)
             {
-                
+                return;
+            }
+
+            string texto = boton.Text;
+            if (texto.Contains("Dashboard"))
+            {
                 CargarDashboard();
             }
-            else if (textoBoton.Contains("Órdenes"))
+            else if (texto.Contains("Órdenes"))
             {
-                pnlContenido.Controls.Clear();
-                UC_Ordenes ucOrdenes = new UC_Ordenes();
-                ucOrdenes.Dock = DockStyle.Fill;
-                pnlContenido.Controls.Add(ucOrdenes);
+                MostrarVista(() => new UC_Ordenes());
             }
-            else if (textoBoton.Contains("Vehículos"))
+            else if (texto.Contains("Vehículos"))
             {
-                pnlContenido.Controls.Clear();
-                UC_Vehiculos ucVehiculos = new UC_Vehiculos();
-                ucVehiculos.Dock = DockStyle.Fill;
-                pnlContenido.Controls.Add(ucVehiculos);
+                MostrarVista(() => new UC_Vehiculos());
             }
-            else if (textoBoton.Contains("Clientes"))
+            else if (texto.Contains("Clientes"))
             {
-                pnlContenido.Controls.Clear();
-                UC_Clientes ucClientes = new UC_Clientes();
-                ucClientes.Dock = DockStyle.Fill;
-                pnlContenido.Controls.Add(ucClientes);
+                MostrarVista(() => new UC_Clientes());
             }
-            else if (textoBoton.Contains("Mantenimiento"))
+            else if (texto.Contains("Mantenimiento"))
             {
-                pnlContenido.Controls.Clear();
-                UC_Mantenimiento ucMant = new UC_Mantenimiento();
-                ucMant.Dock = DockStyle.Fill;
-                pnlContenido.Controls.Add(ucMant);
+                MostrarVista(() => new UC_Mantenimiento());
             }
-            else if (textoBoton.Contains("Inventario"))
+            else if (texto.Contains("Inventario"))
             {
-                pnlContenido.Controls.Clear();
-                UC_Inventario ucInventario = new UC_Inventario();
-                ucInventario.Dock = DockStyle.Fill;
-                pnlContenido.Controls.Add(ucInventario);
+                MostrarVista(() => new UC_Inventario());
             }
-            else if (textoBoton.Contains("Reportes"))
+            else if (texto.Contains("Reportes"))
             {
-                MessageBox.Show("Generando Reportes del Taller...", "Navegación", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MostrarVista(() => new UC_Reportes());
             }
         }
 
+        private void MostrarVista(Func<UserControl> crearVista)
+        {
+            LimpiarPanelPrincipal();
+            UserControl vista = crearVista();
+            vista.Dock = DockStyle.Fill;
+            pnlContenido.Controls.Add(vista);
+        }
 
+        private void LimpiarPanelPrincipal()
+        {
+            // Dispose retira el control de su padre. Recorremos una copia de la colección.
+            foreach (Control control in pnlContenido.Controls.Cast<Control>().ToArray())
+            {
+                control.Dispose();
+            }
 
-        // CONEXIÓN CON SQL SERVER Y CARGA DE DATOS
+            pnlContenido.Controls.Clear();
+            dgvOrdenesActivas = null;
+            lblCountAutos = null;
+            lblCountHoy = null;
+            lblCountListos = null;
+        }
 
         private void CargarDatosDashboard()
         {
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            if (dgvOrdenesActivas is null || lblCountAutos is null || lblCountHoy is null || lblCountListos is null)
             {
-                try
-                {
-                    conexion.Open();
+                return;
+            }
 
-                    // 1. Consultar cuántos autos están activos en el taller
-                    string queryKPI = "SELECT COUNT(*) FROM OrdenesServicio WHERE Estado != 'Entregado'";
-                    using SqlCommand cmdKPI = new SqlCommand(queryKPI, conexion);
-                    int totalActivos = (int)cmdKPI.ExecuteScalar();
-                    lblCountAutos.Text = totalActivos.ToString();
-
-                    // Simulación rápida para entradas de hoy (puedes ajustar con un filtro de fecha)
-                    lblCountHoy.Text = "2";
-                    lblCountListos.Text = "1";
-
-                    // 2. Cargar las órdenes activas en la tabla central
-                    string queryGrid = @"
-                        SELECT 
-                            o.OrdenID AS [ID Orden],
-                            v.Placa AS [Placa],
-                            CONCAT(v.Marca, ' ', v.Modelo, ' (', v.Anio, ')') AS [Vehículo],
-                            c.Nombre + ' ' + c.Apellido AS [Dueño],
-                            o.KilometrajeEntrada AS [Kilometraje],
-                            o.FallaReportada AS [Falla Reportada],
-                            o.Estado AS [Estado Actual]
-                        FROM OrdenesServicio o
-                        INNER JOIN Vehiculos v ON o.VehiculoID = v.VehiculoID
-                        INNER JOIN Clientes c ON v.ClienteID = c.ClienteID
-                        WHERE o.Estado != 'Entregado'";
-
-                    using SqlDataAdapter adaptador = new SqlDataAdapter(queryGrid, conexion);
-                    DataTable dt = new DataTable();
-                    adaptador.Fill(dt);
-                    dgvOrdenesActivas.DataSource = dt;
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("No se pudo conectar a la base de datos SQL Server: " + ex.Message,
-                                    "Error de Conexión", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
+            try
+            {
+                DatosDashboard datos = ordenes.ObtenerDashboard();
+                lblCountAutos.Text = datos.AutosEnTaller.ToString();
+                lblCountHoy.Text = datos.EntradasHoy.ToString();
+                lblCountListos.Text = datos.ListosParaEntrega.ToString();
+                dgvOrdenesActivas.DataSource = datos.OrdenesActivas;
+            }
+            catch (Exception ex)
+            {
+                lblCountAutos.Text = lblCountHoy.Text = lblCountListos.Text = "—";
+                dgvOrdenesActivas.DataSource = null;
+                MessageBox.Show("No se pudieron cargar los datos del dashboard: " + ex.Message,
+                    "Error de conexión", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
 
-        private void BtnNuevaEntrada_Click(object sender, EventArgs e)
+        private void AbrirOrdenActiva(int indice)
         {
-            // Abrimos el formulario de registro de manera modal
-            FrmNuevaEntrada frm = new FrmNuevaEntrada();
-            if (frm.ShowDialog() == DialogResult.OK)
+            if (dgvOrdenesActivas is not DataGridView tabla || indice < 0 || indice >= tabla.Rows.Count ||
+                tabla.Rows[indice].DataBoundItem is not DataRowView fila || fila["ID Orden"] is not int ordenId)
             {
-                // Si el usuario guardó con éxito, recargamos las tarjetas KPI y la tabla de órdenes en tiempo real
+                return;
+            }
+
+            using var detalle = new FrmDetalleOrden(ordenId);
+            detalle.ShowDialog(this);
+            if (detalle.HayCambios)
+            {
+                CargarDatosDashboard();
+            }
+        }
+
+        private void BtnNuevaEntrada_Click(object? sender, EventArgs e)
+        {
+            using var formulario = new FrmNuevaEntrada();
+            if (formulario.ShowDialog(this) == DialogResult.OK)
+            {
                 CargarDatosDashboard();
             }
         }

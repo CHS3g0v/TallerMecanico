@@ -59,6 +59,14 @@ public sealed class OrdenServicio
     public IReadOnlyList<DetalleFalla> Fallas { get; }
     public IReadOnlyList<LineaManoObra> ManoObra { get; }
     public IReadOnlyList<LineaRefaccion> Refacciones { get; }
+    public EstadoOrden? SiguienteEstado => Estado switch
+    {
+        EstadoOrden.Recibido => EstadoOrden.EnDiagnostico,
+        EstadoOrden.EnDiagnostico => EstadoOrden.EnReparacion,
+        EstadoOrden.EnReparacion => EstadoOrden.ListoParaEntrega,
+        EstadoOrden.ListoParaEntrega => EstadoOrden.Entregado,
+        _ => null
+    };
 
     public decimal CalcularTotal() =>
         ManoObra.Sum(linea => linea.Costo) + Refacciones.Sum(linea => linea.Subtotal);
@@ -76,13 +84,7 @@ public sealed class OrdenServicio
 
     public void CambiarEstado(EstadoOrden nuevoEstado, DateTime? fechaCambio = null)
     {
-        bool transicionValida = (Estado, nuevoEstado) is
-            (EstadoOrden.Recibido, EstadoOrden.EnDiagnostico) or
-            (EstadoOrden.EnDiagnostico, EstadoOrden.EnReparacion) or
-            (EstadoOrden.EnReparacion, EstadoOrden.ListoParaEntrega) or
-            (EstadoOrden.ListoParaEntrega, EstadoOrden.Entregado);
-
-        if (!transicionValida)
+        if (SiguienteEstado != nuevoEstado)
         {
             throw new InvalidOperationException($"La orden no puede pasar de {Estado} a {nuevoEstado}.");
         }

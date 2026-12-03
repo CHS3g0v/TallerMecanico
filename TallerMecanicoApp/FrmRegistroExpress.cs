@@ -1,8 +1,8 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using TallerMecanicoApp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
+using TallerMecanicoApp.Models;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -11,6 +11,8 @@ namespace TallerMecanicoApp
 {
     public partial class FrmRegistroExpress : Form
     {
+        private readonly ClientesRepository clientes = new();
+        private readonly VehiculosRepository vehiculos = new();
         public int UltimoVehiculoIDCreado { get; private set; } = -1;
 
         private ComboBox cmbClientes;
@@ -64,58 +66,45 @@ namespace TallerMecanicoApp
         {
             try
             {
-                using SqlConnection con = DbConfig.CrearConexion();
-                con.Open();
-                using SqlDataAdapter da = new SqlDataAdapter("SELECT ClienteID, CONCAT(Nombre, ' ', Apellido) AS NombreCompleto FROM Clientes", con);
-                DataTable dt = new DataTable();
-                da.Fill(dt);
-                cmbClientes.DataSource = dt;
                 cmbClientes.DisplayMember = "NombreCompleto";
                 cmbClientes.ValueMember = "ClienteID";
+                cmbClientes.DataSource = clientes.ObtenerParaSeleccion();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error al cargar clientes: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Error al cargar clientes: " + ex.Message, "Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-        private void BtnGuardar_Click(object sender, EventArgs e)
+        private void BtnGuardar_Click(object? sender, EventArgs e)
         {
-            if (cmbClientes.SelectedValue == null || string.IsNullOrWhiteSpace(txtPlaca.Text) || string.IsNullOrWhiteSpace(txtMarca.Text))
+            if (cmbClientes.SelectedValue is not int clienteId ||
+                string.IsNullOrWhiteSpace(txtPlaca.Text) || string.IsNullOrWhiteSpace(txtMarca.Text))
             {
-                MessageBox.Show("Complete los campos obligatorios (Cliente, Placa, Marca).", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Complete los campos obligatorios (Cliente, Placa, Marca).", "Aviso",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (!int.TryParse(txtAnio.Text.Trim(), out int anio) || !Vehiculo.EsAnioValidoParaRegistro(anio))
+            {
+                MessageBox.Show($"Capture un año entre {Vehiculo.AnioMinimoRegistro} y {Vehiculo.AnioMaximoRegistro}.",
+                    "Año no válido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             try
             {
-                using SqlConnection con = DbConfig.CrearConexion();
-                con.Open();
-                // SELECT SCOPE_IDENTITY() para capturar exactamente el ID autoincrementable que se acaba de generar
-                string query = @"
-                    INSERT INTO Vehiculos (ClienteID, Placa, Marca, Modelo, Anio, Color, VIN) 
-                    VALUES (@clienteID, @placa, @marca, @modelo, @anio, @color, @vin);
-                    SELECT SCOPE_IDENTITY();";
-
-                using SqlCommand cmd = new SqlCommand(query, con);
-                cmd.Parameters.AddWithValue("@clienteID", cmbClientes.SelectedValue);
-                cmd.Parameters.AddWithValue("@placa", txtPlaca.Text.Trim().ToUpper());
-                cmd.Parameters.AddWithValue("@marca", txtMarca.Text.Trim());
-                cmd.Parameters.AddWithValue("@modelo", txtModelo.Text.Trim());
-                cmd.Parameters.AddWithValue("@anio", int.TryParse(txtAnio.Text, out int anio) ? anio : DateTime.Now.Year);
-                cmd.Parameters.AddWithValue("@color", txtColor.Text.Trim());
-                cmd.Parameters.AddWithValue("@vin", txtVin.Text.Trim().ToUpper());
-
-                // Capturamos el ID autogenerado por SQL Server
-                decimal idGenerado = Convert.ToDecimal(cmd.ExecuteScalar());
-                UltimoVehiculoIDCreado = Convert.ToInt32(idGenerado);
-
-                this.DialogResult = DialogResult.OK;
-                this.Close();
+                UltimoVehiculoIDCreado = vehiculos.Registrar(clienteId, txtPlaca.Text, txtMarca.Text,
+                    txtModelo.Text, anio, txtColor.Text, txtVin.Text);
+                DialogResult = DialogResult.OK;
+                Close();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error al registrar el vehículo: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Error al registrar el vehículo: " + ex.Message, "Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

@@ -2,6 +2,12 @@ namespace TallerMecanicoApp.Models;
 
 public sealed class Vehiculo
 {
+    public const int AnioMinimoRegistro = 1886;
+    public static int AnioMaximoRegistro => DateTime.Today.Year + 1;
+
+    public static bool EsAnioValidoParaRegistro(int anio) =>
+        anio >= AnioMinimoRegistro && anio <= AnioMaximoRegistro;
+
     public Vehiculo(int vehiculoId, int clienteId, string placa, string marca, string? modelo, int anio,
         string? color = null, string? vin = null)
     {

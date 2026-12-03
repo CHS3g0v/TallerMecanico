@@ -1,8 +1,7 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using TallerMecanicoApp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -11,6 +10,7 @@ namespace TallerMecanicoApp
 {
     public partial class FrmNuevaRefaccion : Form
     {
+        private readonly InventarioRepository repositorio = new();
 
         private TextBox txtCodigo;
         private TextBox txtNombre;
@@ -103,53 +103,43 @@ namespace TallerMecanicoApp
             top += salto;
         }
 
-        private void BtnGuardar_Click(object sender, EventArgs e)
+        private void BtnGuardar_Click(object? sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(txtCodigo.Text) ||
-                string.IsNullOrWhiteSpace(txtNombre.Text) ||
-                string.IsNullOrWhiteSpace(txtStock.Text) ||
-                string.IsNullOrWhiteSpace(txtPrecioCompra.Text) ||
-                string.IsNullOrWhiteSpace(txtPrecioVenta.Text))
+            if (string.IsNullOrWhiteSpace(txtCodigo.Text) || string.IsNullOrWhiteSpace(txtNombre.Text))
             {
-                MessageBox.Show("Por favor complete los campos obligatorios.", "Campos incompletos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("El código y el nombre son obligatorios.", "Campos incompletos",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (!int.TryParse(txtStock.Text.Trim(), out int stock) ||
-                !decimal.TryParse(txtPrecioCompra.Text.Trim(), out decimal pCompra) ||
-                !decimal.TryParse(txtPrecioVenta.Text.Trim(), out decimal pVenta))
+            if (!int.TryParse(txtStock.Text.Trim(), out int stock) || stock < 0)
             {
-                MessageBox.Show("El stock y los precios deben ser valores numéricos válidos.", "Error de formato", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("El stock debe ser un número entero mayor o igual a cero.", "Stock no válido",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            if (!decimal.TryParse(txtPrecioCompra.Text.Trim(), out decimal compra) ||
+                !decimal.TryParse(txtPrecioVenta.Text.Trim(), out decimal venta) ||
+                !ComandosSql.EsImporteValido(compra) || !ComandosSql.EsImporteValido(venta))
             {
-                try
-                {
-                    conexion.Open();
-                    string query = @"
-                        INSERT INTO Inventario (CodigoRefaccion, Nombre, StockActual, PrecioCompra, PrecioVenta, Ubicacion)
-                        VALUES (@codigo, @nombre, @stock, @pCompra, @pVenta, @ubicacion)";
+                MessageBox.Show("Los precios deben ser no negativos y tener hasta diez enteros y dos decimales.",
+                    "Precio no válido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-                    using SqlCommand cmd = new SqlCommand(query, conexion);
-                    cmd.Parameters.AddWithValue("@codigo", txtCodigo.Text.Trim().ToUpper());
-                    cmd.Parameters.AddWithValue("@nombre", txtNombre.Text.Trim());
-                    cmd.Parameters.AddWithValue("@stock", stock);
-                    cmd.Parameters.AddWithValue("@pCompra", pCompra);
-                    cmd.Parameters.AddWithValue("@pVenta", pVenta);
-                    cmd.Parameters.AddWithValue("@ubicacion", string.IsNullOrWhiteSpace(txtUbicacion.Text) ? (object)DBNull.Value : txtUbicacion.Text.Trim());
-
-                    cmd.ExecuteNonQuery();
-
-                    MessageBox.Show("¡Refacción registrada exitosamente en el inventario!", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    this.DialogResult = DialogResult.OK;
-                    this.Close();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al guardar la refacción: " + ex.Message, "Error de BD", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+            try
+            {
+                repositorio.Registrar(txtCodigo.Text, txtNombre.Text, stock, compra, venta, txtUbicacion.Text);
+                MessageBox.Show("¡Refacción registrada exitosamente en el inventario!", "Éxito",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al guardar la refacción: " + ex.Message, "Error de base de datos",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

@@ -1,8 +1,7 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using TallerMecanicoApp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -11,6 +10,7 @@ namespace TallerMecanicoApp
 {
     public partial class UC_Mantenimiento : UserControl
     {
+        private readonly MantenimientoRepository repositorio = new();
         
 
         private Label lblTitulo;
@@ -83,37 +83,14 @@ namespace TallerMecanicoApp
         // =========================================================================
         private void CargarMantenimiento(string filtro)
         {
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            try
             {
-                try
-                {
-                    conexion.Open();
-                    string query = @"
-                        SELECT 
-                            MantenimientoID AS [ID],
-                            Marca AS [Marca],
-                            Modelo AS [Modelo],
-                            KilometrajeIntervalo AS [Intervalo (KM)],
-                            ServicioSugerido AS [Servicio Sugerido],
-                            RefaccionesRequeridas AS [Refacciones Requeridas]
-                        FROM CatalogoMantenimiento
-                        WHERE Marca LIKE @filtro 
-                           OR Modelo LIKE @filtro 
-                           OR ServicioSugerido LIKE @filtro
-                        ORDER BY Marca, Modelo, KilometrajeIntervalo ASC";
-
-                    using SqlCommand cmd = new SqlCommand(query, conexion);
-                    cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
-
-                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    adaptador.Fill(dt);
-                    dgvMantenimiento.DataSource = dt;
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al cargar el catálogo de mantenimiento: " + ex.Message, "Error de Conexión", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
+                dgvMantenimiento.DataSource = repositorio.BuscarReglas(filtro);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al cargar el catálogo de mantenimiento: " + ex.Message, "Error de Conexión",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

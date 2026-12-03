@@ -1,8 +1,7 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using TallerMecanicoApp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -11,7 +10,7 @@ namespace TallerMecanicoApp
 {
     public partial class UC_Inventario : UserControl
     {
-   
+        private readonly InventarioRepository repositorio = new();
 
         private Label lblTitulo;
         private TextBox txtBuscarInventario;
@@ -70,6 +69,7 @@ namespace TallerMecanicoApp
             dgvInventario.BackgroundColor = Color.White;
             dgvInventario.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvInventario.ReadOnly = true;
+            dgvInventario.AllowUserToAddRows = false;
             dgvInventario.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvInventario.RowHeadersVisible = false;
             this.Controls.Add(dgvInventario);
@@ -77,38 +77,14 @@ namespace TallerMecanicoApp
 
         private void CargarInventario(string filtro)
         {
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            try
             {
-                try
-                {
-                    conexion.Open();
-                    string query = @"
-                        SELECT 
-                            RefaccionID AS [ID],
-                            CodigoRefaccion AS [Código SKU],
-                            Nombre AS [Descripción de la Pieza],
-                            StockActual AS [Stock Actual],
-                            PrecioCompra AS [Precio Compra],
-                            PrecioVenta AS [Precio Venta],
-                            Ubicacion AS [Ubicación en Almacén]
-                        FROM Inventario
-                        WHERE Nombre LIKE @filtro 
-                           OR CodigoRefaccion LIKE @filtro 
-                           OR Ubicacion LIKE @filtro
-                        ORDER BY Nombre ASC";
-
-                    using SqlCommand cmd = new SqlCommand(query, conexion);
-                    cmd.Parameters.AddWithValue("@filtro", "%" + filtro + "%");
-
-                    using SqlDataAdapter adaptador = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    adaptador.Fill(dt);
-                    dgvInventario.DataSource = dt;
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al cargar el inventario: " + ex.Message, "Error de Conexión", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
+                dgvInventario.DataSource = repositorio.Buscar(filtro);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al cargar el inventario: " + ex.Message, "Error de conexión",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -123,7 +99,7 @@ namespace TallerMecanicoApp
             {
                 if (frm.ShowDialog() == DialogResult.OK)
                 {
-                    CargarInventario("");
+                    CargarInventario(txtBuscarInventario.Text);
                 }
             }
         }

@@ -1,8 +1,7 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using TallerMecanicoApp.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -11,6 +10,7 @@ namespace TallerMecanicoApp
 {
     public partial class FrmNuevoMantenimiento : Form
     {
+        private readonly MantenimientoRepository repositorio = new();
 
         private TextBox txtMarca;
         private TextBox txtModelo;
@@ -102,50 +102,36 @@ namespace TallerMecanicoApp
             top += salto;
         }
 
-        private void BtnGuardar_Click(object sender, EventArgs e)
+        private void BtnGuardar_Click(object? sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(txtMarca.Text) ||
-                string.IsNullOrWhiteSpace(txtModelo.Text) ||
-                string.IsNullOrWhiteSpace(txtKilometraje.Text) ||
-                string.IsNullOrWhiteSpace(txtServicio.Text) ||
-                string.IsNullOrWhiteSpace(txtRefacciones.Text))
+            if (string.IsNullOrWhiteSpace(txtMarca.Text) || string.IsNullOrWhiteSpace(txtModelo.Text) ||
+                string.IsNullOrWhiteSpace(txtServicio.Text) || string.IsNullOrWhiteSpace(txtRefacciones.Text))
             {
-                MessageBox.Show("Por favor complete todos los campos requeridos.", "Campos incompletos", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Por favor complete todos los campos requeridos.", "Campos incompletos",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            if (!int.TryParse(txtKilometraje.Text.Trim(), out int kmIntervalo))
+            if (!int.TryParse(txtKilometraje.Text.Trim(), out int intervalo) || intervalo <= 0)
             {
-                MessageBox.Show("El kilometraje debe ser un valor numérico.", "Error de formato", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("El intervalo debe ser un número entero mayor que cero.", "Intervalo no válido",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            using (SqlConnection conexion = DbConfig.CrearConexion())
+            try
             {
-                try
-                {
-                    conexion.Open();
-                    string query = @"
-                        INSERT INTO CatalogoMantenimiento (Marca, Modelo, KilometrajeIntervalo, ServicioSugerido, RefaccionesRequeridas)
-                        VALUES (@marca, @modelo, @km, @servicio, @refacciones)";
-
-                    using SqlCommand cmd = new SqlCommand(query, conexion);
-                    cmd.Parameters.AddWithValue("@marca", txtMarca.Text.Trim());
-                    cmd.Parameters.AddWithValue("@modelo", txtModelo.Text.Trim());
-                    cmd.Parameters.AddWithValue("@km", kmIntervalo);
-                    cmd.Parameters.AddWithValue("@servicio", txtServicio.Text.Trim());
-                    cmd.Parameters.AddWithValue("@refacciones", txtRefacciones.Text.Trim());
-
-                    cmd.ExecuteNonQuery();
-
-                    MessageBox.Show("¡Regla de mantenimiento registrada exitosamente!", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    this.DialogResult = DialogResult.OK;
-                    this.Close();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show("Error al guardar en el catálogo: " + ex.Message, "Error de BD", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+                repositorio.RegistrarRegla(txtMarca.Text, txtModelo.Text, intervalo,
+                    txtServicio.Text, txtRefacciones.Text);
+                MessageBox.Show("¡Regla de mantenimiento registrada exitosamente!", "Éxito",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al guardar en el catálogo: " + ex.Message, "Error de base de datos",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }
