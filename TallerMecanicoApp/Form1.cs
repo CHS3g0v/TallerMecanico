@@ -4,12 +4,16 @@ using TallerMecanicoApp.Repositories;
 using System.Drawing;
 using System.Windows.Forms;
 using TallerMecanicoApp.Helpers;
+using TallerMecanicoApp.Services;
 
 namespace TallerMecanicoApp
 {
     public partial class Form1 : Form
     {
         private readonly OrdenRepository ordenes = new();
+        private IndiceBusquedaGlobal? indiceBusqueda;
+        private int versionCatalogos;
+        private bool buscando;
 
         public Form1()
         {
@@ -77,10 +81,12 @@ namespace TallerMecanicoApp
 
             // Buscador Global
             txtBuscadorGlobal = new TextBox();
+            txtBuscadorGlobal.Name = nameof(txtBuscadorGlobal);
             txtBuscadorGlobal.Location = new Point(30, 20);
             txtBuscadorGlobal.Size = new Size(350, 30);
             txtBuscadorGlobal.Font = new Font("Segoe UI", 11);
             txtBuscadorGlobal.PlaceholderText = "🔎 Buscar por Placa, VIN o Teléfono...";
+            txtBuscadorGlobal.KeyDown += TxtBuscadorGlobal_KeyDown;
             pnlHeader.Controls.Add(txtBuscadorGlobal);
 
             // Botón Nueva Entrada
@@ -249,6 +255,15 @@ namespace TallerMecanicoApp
         {
             LimpiarPanelPrincipal();
             UserControl vista = crearVista();
+            if (vista is UC_Clientes clientes)
+            {
+                clientes.DatosModificados += (_, _) => InvalidarIndiceBusqueda();
+            }
+            else if (vista is UC_Vehiculos vehiculos)
+            {
+                vehiculos.DatosModificados += (_, _) => InvalidarIndiceBusqueda();
+            }
+
             vista.Dock = DockStyle.Fill;
             pnlContenido.Controls.Add(vista);
         }
@@ -309,12 +324,95 @@ namespace TallerMecanicoApp
             }
         }
 
+        private async void TxtBuscadorGlobal_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter)
+            {
+                return;
+            }
+
+            e.SuppressKeyPress = true;
+            string consulta = txtBuscadorGlobal.Text.Trim();
+            if (buscando || consulta.Length == 0)
+            {
+                return;
+            }
+
+            buscando = true;
+            try
+            {
+                while (indiceBusqueda is null)
+                {
+                    int version = versionCatalogos;
+                    var cargado = await Task.Run(() => new IndiceBusquedaGlobal(
+                        new VehiculosRepository().ObtenerParaBusqueda(), new ClientesRepository().ObtenerParaBusqueda()));
+                    if (IsDisposed || Disposing)
+                    {
+                        return;
+                    }
+
+                    if (version == versionCatalogos)
+                    {
+                        indiceBusqueda = cargado;
+                    }
+                }
+
+                var resultado = indiceBusqueda.Buscar(consulta);
+                if (!resultado.TieneCoincidencias)
+                {
+                    MessageBox.Show(this, "No se encontraron coincidencias para la placa, VIN o teléfono indicado.",
+                        "Búsqueda", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                using var dialogo = new FrmResultadosBusqueda(resultado);
+                dialogo.ShowDialog(this);
+                if (dialogo.HayCambios)
+                {
+                    RefrescarVistaDeOrdenes();
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed && !Disposing)
+                {
+                    MessageBox.Show(this, "No se pudo completar la búsqueda: " + ex.Message,
+                        "Búsqueda", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+            finally
+            {
+                buscando = false;
+            }
+        }
+
+        private void InvalidarIndiceBusqueda()
+        {
+            indiceBusqueda = null;
+            versionCatalogos++;
+        }
+
+        private void RefrescarVistaDeOrdenes()
+        {
+            if (pnlContenido.Controls.OfType<UC_Ordenes>().FirstOrDefault() is UC_Ordenes vistaOrdenes)
+            {
+                vistaOrdenes.CargarOrdenes();
+            }
+            else
+            {
+                CargarDatosDashboard();
+            }
+        }
+
         private void BtnNuevaEntrada_Click(object? sender, EventArgs e)
         {
             using var formulario = new FrmNuevaEntrada();
-            if (formulario.ShowDialog(this) == DialogResult.OK)
+            DialogResult resultado = formulario.ShowDialog(this);
+            // El alta exprés puede crear un vehículo aunque el usuario cancele la orden.
+            InvalidarIndiceBusqueda();
+            if (resultado == DialogResult.OK)
             {
-                CargarDatosDashboard();
+                RefrescarVistaDeOrdenes();
             }
         }
 

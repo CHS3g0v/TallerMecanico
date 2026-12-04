@@ -12,6 +12,7 @@ namespace TallerMecanicoApp
     public partial class UC_Clientes : UserControl
     {
         private readonly ClientesRepository repositorio = new();
+        internal event EventHandler? DatosModificados;
         private Label lblTitulo;
         private TextBox txtBuscarCliente;
         private Button btnNuevoCliente;
@@ -106,6 +107,7 @@ namespace TallerMecanicoApp
             {
                 if (frm.ShowDialog() == DialogResult.OK)
                 {
+                    DatosModificados?.Invoke(this, EventArgs.Empty);
                     // Recargamos la tabla de clientes para que aparezca el nuevo registro al instante
                     CargarClientes("");
                 }

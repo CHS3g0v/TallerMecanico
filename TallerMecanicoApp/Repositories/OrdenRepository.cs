@@ -74,17 +74,80 @@ internal sealed class OrdenRepository
         const string sql = """
             INSERT INTO dbo.OrdenesServicio
                 (VehiculoID, KilometrajeEntrada, FallaReportada, DiagnosticoTecnico, Estado)
-            VALUES (@vehiculoId, @kilometraje, @falla, N'Pendiente de diagnóstico', @estado)
+            VALUES (@vehiculoId, @kilometraje, @falla, @diagnostico, @estado);
+            """;
+
+        using var conexion = DbConfig.CrearConexion();
+        conexion.Open();
+        using var transaccion = conexion.BeginTransaction(IsolationLevel.Serializable);
+        ValidarKilometrajeEntrada(conexion, transaccion, vehiculoId, kilometrajeEntrada);
+
+        using var comando = new SqlCommand(sql, conexion, transaccion);
+        comando.Parameters.Add("@vehiculoId", SqlDbType.Int).Value = vehiculoId;
+        comando.Parameters.Add("@kilometraje", SqlDbType.Int).Value = kilometrajeEntrada;
+        comando.Parameters.Add("@estado", SqlDbType.NVarChar, 24).Value = estado.AValorSql();
+        comando.Parameters.Add("@diagnostico", SqlDbType.NVarChar, 2000).Value = OrdenServicio.DiagnosticoPendiente;
+        ComandosSql.AgregarTexto(comando, "@falla", 1000, fallaReportada);
+        comando.ExecuteNonQuery();
+        transaccion.Commit();
+    }
+
+    private static void ValidarKilometrajeEntrada(SqlConnection conexion, SqlTransaction transaccion,
+        int vehiculoId, int kilometrajeEntrada)
+    {
+        // El bloqueo del vehículo serializa dos altas para la misma unidad, incluso sin historial.
+        const string sql = """
+            SELECT VehiculoID FROM dbo.Vehiculos WITH (UPDLOCK, HOLDLOCK)
+            WHERE VehiculoID = @vehiculoId;
+
+            SELECT TOP (1) lectura.Kilometraje
+            FROM (
+                SELECT KilometrajeEntrada AS Kilometraje, FechaEntrada AS Fecha
+                FROM dbo.OrdenesServicio WHERE VehiculoID = @vehiculoId
+                UNION ALL
+                SELECT m.KilometrajeServicio, m.FechaServicio
+                FROM dbo.MantenimientosRealizados AS m
+                INNER JOIN dbo.OrdenesServicio AS o ON o.OrdenID = m.OrdenID
+                WHERE o.VehiculoID = @vehiculoId
+            ) AS lectura
+            ORDER BY lectura.Fecha DESC, lectura.Kilometraje DESC;
+            """;
+
+        using var comando = new SqlCommand(sql, conexion, transaccion);
+        comando.Parameters.Add("@vehiculoId", SqlDbType.Int).Value = vehiculoId;
+        using var lector = comando.ExecuteReader();
+        if (!lector.Read())
+        {
+            throw new InvalidOperationException("El vehículo seleccionado ya no está registrado.");
+        }
+
+        lector.NextResult();
+        if (!lector.Read())
+        {
+            return;
+        }
+
+        int ultimoKilometraje = lector.GetInt32(0);
+        if (kilometrajeEntrada < ultimoKilometraje)
+        {
+            throw new InvalidOperationException(
+                $"El kilometraje no puede ser menor que la última lectura registrada ({ultimoKilometraje:N0} km).");
+        }
+    }
+
+    public int? ObtenerUltimaOrdenDeVehiculo(int vehiculoId)
+    {
+        const string sql = """
+            SELECT TOP (1) OrdenID FROM dbo.OrdenesServicio
+            WHERE VehiculoID = @vehiculoId
+            ORDER BY FechaEntrada DESC, OrdenID DESC;
             """;
 
         using var conexion = DbConfig.CrearConexion();
         using var comando = new SqlCommand(sql, conexion);
         comando.Parameters.Add("@vehiculoId", SqlDbType.Int).Value = vehiculoId;
-        comando.Parameters.Add("@kilometraje", SqlDbType.Int).Value = kilometrajeEntrada;
-        comando.Parameters.Add("@estado", SqlDbType.NVarChar, 24).Value = estado.AValorSql();
-        ComandosSql.AgregarTexto(comando, "@falla", 1000, fallaReportada);
         conexion.Open();
-        comando.ExecuteNonQuery();
+        return comando.ExecuteScalar() is int ordenId ? ordenId : null;
     }
 
     public DataTable Buscar(string filtro)

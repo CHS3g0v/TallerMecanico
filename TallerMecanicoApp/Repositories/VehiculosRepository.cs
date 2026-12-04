@@ -39,6 +39,28 @@ internal sealed class VehiculosRepository
         return ComandosSql.CargarTabla(comando);
     }
 
+    public List<Vehiculo> ObtenerParaBusqueda()
+    {
+        const string sql = """
+            SELECT VehiculoID, ClienteID, Placa, Marca, Modelo, Anio, Color, VIN
+            FROM dbo.Vehiculos;
+            """;
+
+        using var conexion = DbConfig.CrearConexion();
+        using var comando = new SqlCommand(sql, conexion);
+        conexion.Open();
+        using var lector = comando.ExecuteReader();
+        var vehiculos = new List<Vehiculo>();
+        while (lector.Read())
+        {
+            vehiculos.Add(new Vehiculo(lector.GetInt32(0), lector.GetInt32(1), lector.GetString(2),
+                lector.GetString(3), lector.IsDBNull(4) ? null : lector.GetString(4), lector.GetInt32(5),
+                lector.IsDBNull(6) ? null : lector.GetString(6), lector.IsDBNull(7) ? null : lector.GetString(7)));
+        }
+
+        return vehiculos;
+    }
+
     public int Registrar(int clienteId, string placa, string marca, string modelo, int anio, string color, string vin)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clienteId);

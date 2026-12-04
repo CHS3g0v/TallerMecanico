@@ -2,6 +2,8 @@ namespace TallerMecanicoApp.Models;
 
 public sealed class OrdenServicio
 {
+    internal const string DiagnosticoPendiente = "Pendiente de diagnóstico";
+
     public OrdenServicio(int ordenId, int vehiculoId, int kilometrajeEntrada, string fallaReportada,
         DateTime fechaEntrada, EstadoOrden estado = EstadoOrden.Recibido, string? diagnosticoTecnico = null,
         DateTime? fechaEntrega = null, IEnumerable<DetalleFalla>? fallas = null,
@@ -91,6 +93,12 @@ public sealed class OrdenServicio
 
         if (nuevoEstado == EstadoOrden.Entregado)
         {
+            if (string.IsNullOrWhiteSpace(DiagnosticoTecnico) ||
+                string.Equals(DiagnosticoTecnico, DiagnosticoPendiente, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Guarda un diagnóstico técnico antes de entregar la orden.");
+            }
+
             DateTime entrega = fechaCambio ?? DateTime.Now;
             if (entrega < FechaEntrada)
             {

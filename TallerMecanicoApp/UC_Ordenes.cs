@@ -74,7 +74,7 @@ namespace TallerMecanicoApp
             Controls.AddRange([lblTitulo, txtBuscarOrden, btnAbrirDetalle, dgvOrdenes]);
         }
 
-        private void CargarOrdenes()
+        internal void CargarOrdenes()
         {
             try
             {

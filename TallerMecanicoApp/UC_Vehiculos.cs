@@ -12,6 +12,7 @@ namespace TallerMecanicoApp
     public partial class UC_Vehiculos : UserControl
     {
         private readonly VehiculosRepository repositorio = new();
+        internal event EventHandler? DatosModificados;
        
 
         private Label lblTitulo;
@@ -109,6 +110,7 @@ namespace TallerMecanicoApp
             {
                 if (frm.ShowDialog() == DialogResult.OK)
                 {
+                    DatosModificados?.Invoke(this, EventArgs.Empty);
                     // Si el usuario guardó con éxito, recargamos la tabla de vehículos
                     // para que el nuevo auto aparezca inmediatamente en pantalla
                     CargarVehiculos("");
