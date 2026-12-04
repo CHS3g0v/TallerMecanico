@@ -1,120 +1,105 @@
-﻿using TallerMecanicoApp.Repositories;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Drawing;
-using System.Text;
-using System.Windows.Forms;
+﻿using TallerMecanicoApp.Models;
+using TallerMecanicoApp.Repositories;
 
 namespace TallerMecanicoApp
 {
     public partial class FrmNuevaRefaccion : Form
     {
         private readonly InventarioRepository repositorio = new();
-
-        private TextBox txtCodigo;
-        private TextBox txtNombre;
-        private TextBox txtStock;
-        private TextBox txtPrecioCompra;
-        private TextBox txtPrecioVenta;
-        private TextBox txtUbicacion;
-        private Button btnGuardar;
-        private Button btnCancelar;
-
-        public FrmNuevaRefaccion()
+        private readonly RefaccionInventario? existente;
+        private readonly TextBox txtCodigo = new() { Name = "txtCodigo", MaxLength = 50 };
+        private readonly TextBox txtNombre = new() { Name = "txtNombre", MaxLength = 160 };
+        private readonly TextBox txtStock = new() { Name = "txtStock", Text = "0" };
+        private readonly TextBox txtPrecioCompra = new();
+        private readonly TextBox txtPrecioVenta = new();
+        private readonly TextBox txtUbicacion = new() { MaxLength = 120 };
+        private readonly ComboBox cmbCategoria = new()
         {
-            InitializeComponent();
-            ConfigurarVentana();
-            ConstruirInterfaz();
+            Name = "cmbCategoria", DropDownStyle = ComboBoxStyle.DropDownList
+        };
+
+        public FrmNuevaRefaccion() : this(null)
+        {
         }
 
-        private void ConfigurarVentana()
+        internal FrmNuevaRefaccion(RefaccionInventario? existente)
         {
-            this.Text = "Registrar Nueva Refacción en Almacén";
-            this.Size = new Size(480, 500);
-            this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.MinimizeBox = false;
-            this.BackColor = Color.FromArgb(240, 243, 246);
+            this.existente = existente;
+            InitializeComponent();
+
+            Text = existente is null ? "Registrar nueva refacción" : "Editar refacción";
+            ClientSize = new Size(504, 382);
+            MinimumSize = new Size(465, 400);
+            StartPosition = FormStartPosition.CenterParent;
+            BackColor = Color.FromArgb(240, 243, 246);
+
+            cmbCategoria.Items.AddRange(CategoriasRefaccion.Todas.Cast<object>().ToArray());
+            cmbCategoria.SelectedItem = existente?.Categoria ?? CategoriasRefaccion.Predeterminada;
+            if (existente is not null)
+            {
+                txtCodigo.Text = existente.Codigo;
+                txtNombre.Text = existente.Nombre;
+                txtStock.Text = existente.Stock.ToString();
+                txtStock.ReadOnly = true;
+                txtPrecioCompra.Text = existente.PrecioCompra.ToString("F2");
+                txtPrecioVenta.Text = existente.PrecioVenta.ToString("F2");
+                txtUbicacion.Text = existente.Ubicacion ?? "";
+            }
+
+            ConstruirInterfaz();
         }
 
         private void ConstruirInterfaz()
         {
-            int labelLeft = 30;
-            int controlLeft = 160;
-            int topActual = 30;
-            int salto = 45;
+            var campos = new TableLayoutPanel
+            {
+                ColumnCount = 2, RowCount = 8, Padding = new Padding(18), Dock = DockStyle.Fill
+            };
+            campos.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+            campos.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            // 1. Código SKU
-            CrearCampo("Código SKU *:", txtCodigo = new TextBox(), labelLeft, controlLeft, ref topActual, salto);
+            AgregarCampo(campos, 0, "Código SKU", txtCodigo);
+            AgregarCampo(campos, 1, "Nombre o descripción", txtNombre);
+            AgregarCampo(campos, 2, "Categoría", cmbCategoria);
+            AgregarCampo(campos, 3, existente is null ? "Stock inicial" : "Stock actual", txtStock);
+            AgregarCampo(campos, 4, "Precio de compra", txtPrecioCompra);
+            AgregarCampo(campos, 5, "Precio de venta", txtPrecioVenta);
+            AgregarCampo(campos, 6, "Ubicación", txtUbicacion);
 
-            // 2. Nombre de la Pieza
-            CrearCampo("Nombre/Pieza *:", txtNombre = new TextBox(), labelLeft, controlLeft, ref topActual, salto);
-
-            // 3. Stock Inicial
-            CrearCampo("Stock Inicial *:", txtStock = new TextBox(), labelLeft, controlLeft, ref topActual, salto);
-
-            // 4. Precio de Compra
-            CrearCampo("Precio Compra *:", txtPrecioCompra = new TextBox(), labelLeft, controlLeft, ref topActual, salto);
-
-            // 5. Precio de Venta
-            CrearCampo("Precio Venta *:", txtPrecioVenta = new TextBox(), labelLeft, controlLeft, ref topActual, salto);
-
-            // 6. Ubicación (Anaquel/Estante)
-            CrearCampo("Ubicación:", txtUbicacion = new TextBox(), labelLeft, controlLeft, ref topActual, salto);
-
-            topActual += 15;
-
-            // Botones de acción
-            btnGuardar = new Button();
-            btnGuardar.Text = "Guardar Refacción";
-            btnGuardar.Location = new Point(270, topActual);
-            btnGuardar.Size = new Size(160, 40);
-            btnGuardar.BackColor = Color.FromArgb(255, 140, 0);
-            btnGuardar.ForeColor = Color.White;
-            btnGuardar.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-            btnGuardar.FlatStyle = FlatStyle.Flat;
-            btnGuardar.Cursor = Cursors.Hand;
-            btnGuardar.Click += BtnGuardar_Click;
-            this.Controls.Add(btnGuardar);
-
-            btnCancelar = new Button();
-            btnCancelar.Text = "Cancelar";
-            btnCancelar.Location = new Point(100, topActual);
-            btnCancelar.Size = new Size(150, 40);
-            btnCancelar.BackColor = Color.FromArgb(108, 117, 125);
-            btnCancelar.ForeColor = Color.White;
-            btnCancelar.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-            btnCancelar.FlatStyle = FlatStyle.Flat;
-            btnCancelar.Cursor = Cursors.Hand;
-            btnCancelar.Click += (s, e) => this.Close();
-            this.Controls.Add(btnCancelar);
+            var guardar = new Button { Text = "Guardar refacción", AutoSize = true, Name = "btnGuardarRefaccion" };
+            var cancelar = new Button { Text = "Cancelar", AutoSize = true, DialogResult = DialogResult.Cancel };
+            guardar.Click += BtnGuardar_Click;
+            var pie = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill };
+            pie.Controls.AddRange([guardar, cancelar]);
+            campos.Controls.Add(pie, 0, 7);
+            campos.SetColumnSpan(pie, 2);
+            AcceptButton = guardar;
+            CancelButton = cancelar;
+            Controls.Add(campos);
         }
 
-        private void CrearCampo(string etiqueta, TextBox textBox, int labelLeft, int controlLeft, ref int top, int salto)
+        private static void AgregarCampo(TableLayoutPanel panel, int fila, string etiqueta, Control control)
         {
-            Label lbl = new Label() { Text = etiqueta, Location = new Point(labelLeft, top), Size = new Size(120, 20), Font = new Font("Segoe UI", 9, FontStyle.Bold) };
-            textBox.Location = new Point(controlLeft, top - 2);
-            textBox.Size = new Size(270, 25);
-            textBox.Font = new Font("Segoe UI", 10);
-            this.Controls.Add(lbl);
-            this.Controls.Add(textBox);
-            top += salto;
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
+            panel.Controls.Add(new Label { AutoSize = true, Text = etiqueta, Anchor = AnchorStyles.Left }, 0, fila);
+            control.Dock = DockStyle.Top;
+            control.AccessibleName = etiqueta;
+            panel.Controls.Add(control, 1, fila);
         }
 
         private void BtnGuardar_Click(object? sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(txtCodigo.Text) || string.IsNullOrWhiteSpace(txtNombre.Text))
+            if (string.IsNullOrWhiteSpace(txtCodigo.Text) || string.IsNullOrWhiteSpace(txtNombre.Text)
+                || cmbCategoria.SelectedItem is not string categoria)
             {
-                MessageBox.Show("El código y el nombre son obligatorios.", "Campos incompletos",
+                MessageBox.Show(this, "Completa el código, el nombre y la categoría.", "Campos incompletos",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             if (!int.TryParse(txtStock.Text.Trim(), out int stock) || stock < 0)
             {
-                MessageBox.Show("El stock debe ser un número entero mayor o igual a cero.", "Stock no válido",
+                MessageBox.Show(this, "El stock debe ser un número entero mayor o igual a cero.", "Stock no válido",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -123,22 +108,29 @@ namespace TallerMecanicoApp
                 !decimal.TryParse(txtPrecioVenta.Text.Trim(), out decimal venta) ||
                 !ComandosSql.EsImporteValido(compra) || !ComandosSql.EsImporteValido(venta))
             {
-                MessageBox.Show("Los precios deben ser no negativos y tener hasta diez enteros y dos decimales.",
+                MessageBox.Show(this, "Los precios deben ser no negativos y tener hasta diez enteros y dos decimales.",
                     "Precio no válido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             try
             {
-                repositorio.Registrar(txtCodigo.Text, txtNombre.Text, stock, compra, venta, txtUbicacion.Text);
-                MessageBox.Show("¡Refacción registrada exitosamente en el inventario!", "Éxito",
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (existente is null)
+                {
+                    repositorio.Registrar(txtCodigo.Text, txtNombre.Text, categoria, stock, compra, venta, txtUbicacion.Text);
+                }
+                else
+                {
+                    repositorio.ActualizarDatos(existente.Id, txtCodigo.Text, txtNombre.Text, categoria,
+                        compra, venta, txtUbicacion.Text);
+                }
+
                 DialogResult = DialogResult.OK;
                 Close();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error al guardar la refacción: " + ex.Message, "Error de base de datos",
+                MessageBox.Show(this, "Error al guardar la refacción: " + ex.Message, "Inventario",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }

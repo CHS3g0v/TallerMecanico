@@ -3,6 +3,7 @@ using System.Data;
 using TallerMecanicoApp.Repositories;
 using System.Drawing;
 using System.Windows.Forms;
+using TallerMecanicoApp.Helpers;
 
 namespace TallerMecanicoApp
 {
@@ -183,7 +184,8 @@ namespace TallerMecanicoApp
             dgvOrdenesActivas.Size = new Size(pnlContenido.Width - 60, pnlContenido.Height - 170);
             dgvOrdenesActivas.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvOrdenesActivas.BackgroundColor = Color.White;
-            dgvOrdenesActivas.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            DataGridViewHelper.Configurar(dgvOrdenesActivas,
+                ("Vehículo", 135, 30f), ("Dueño", 110, 23f), ("Falla Reportada", 170, 47f));
             dgvOrdenesActivas.ReadOnly = true;
             dgvOrdenesActivas.AllowUserToAddRows = false;
             dgvOrdenesActivas.MultiSelect = false;

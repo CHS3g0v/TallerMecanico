@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
+using TallerMecanicoApp.Helpers;
 
 namespace TallerMecanicoApp
 {
@@ -70,10 +71,10 @@ namespace TallerMecanicoApp
             dgvClientes.Size = new Size(this.Width - 60, this.Height - 165);
             dgvClientes.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvClientes.BackgroundColor = Color.White;
-            dgvClientes.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            DataGridViewHelper.Configurar(dgvClientes,
+                ("Nombre", 110, 22f), ("Apellido", 112, 23f), ("Correo Electrónico", 155, 23f), ("Dirección", 175, 32f));
             dgvClientes.ReadOnly = true;
             dgvClientes.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvClientes.RowHeadersVisible = false;
             this.Controls.Add(dgvClientes);
         }
 

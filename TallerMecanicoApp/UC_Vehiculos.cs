@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using TallerMecanicoApp.Repositories;
 using System.Windows.Forms;
+using TallerMecanicoApp.Helpers;
 
 namespace TallerMecanicoApp
 {
@@ -72,10 +73,9 @@ namespace TallerMecanicoApp
             dgvVehiculos.Size = new Size(this.Width - 60, this.Height - 165);
             dgvVehiculos.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvVehiculos.BackgroundColor = Color.White;
-            dgvVehiculos.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            DataGridViewHelper.Configurar(dgvVehiculos, ("Dueño", 150, 100f));
             dgvVehiculos.ReadOnly = true;
             dgvVehiculos.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvVehiculos.RowHeadersVisible = false;
             this.Controls.Add(dgvVehiculos);
         }
 

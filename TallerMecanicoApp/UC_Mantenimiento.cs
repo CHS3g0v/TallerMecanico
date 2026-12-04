@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
+using TallerMecanicoApp.Helpers;
 
 namespace TallerMecanicoApp
 {
@@ -71,10 +72,10 @@ namespace TallerMecanicoApp
             dgvMantenimiento.Size = new Size(this.Width - 60, this.Height - 165);
             dgvMantenimiento.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvMantenimiento.BackgroundColor = Color.White;
-            dgvMantenimiento.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            DataGridViewHelper.Configurar(dgvMantenimiento,
+                ("Servicio Sugerido", 155, 44f), ("Refacciones Requeridas", 180, 56f));
             dgvMantenimiento.ReadOnly = true;
             dgvMantenimiento.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvMantenimiento.RowHeadersVisible = false;
             this.Controls.Add(dgvMantenimiento);
         }
 

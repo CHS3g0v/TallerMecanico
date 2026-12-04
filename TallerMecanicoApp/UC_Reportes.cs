@@ -2,6 +2,7 @@
 using TallerMecanicoApp.Repositories;
 using TallerMecanicoApp.Services;
 using TallerMecanicoApp.Services.Analisis;
+using TallerMecanicoApp.Helpers;
 
 namespace TallerMecanicoApp
 {
@@ -23,19 +24,19 @@ namespace TallerMecanicoApp
         private readonly Label lblEstado = new() { Name = "lblEstado", AutoSize = true, ForeColor = Texto };
 
         private readonly DataGridView dgvRanking = CrearTabla("dgvRanking",
-            ("Sistema", "Sistema", 25, null), ("TipoFalla", "Tipo de falla", 31, null),
-            ("Incidencias", "Incidencias", 18, "N0"), ("CostoTotal", "Costo atribuido", 26, "C2"));
+            ("Sistema", "Sistema", null), ("TipoFalla", "Tipo de falla", null),
+            ("Incidencias", "Incidencias", "N0"), ("CostoTotal", "Costo atribuido", "C2"));
 
         private readonly DataGridView dgvAlertas = CrearTabla("dgvAlertas",
-            ("Placa", "Placa", 12, null), ("Servicio", "Servicio preventivo", 26, null),
-            ("Estado", "Estado", 14, null), ("Actual", "Actual (km)", 11, "N0"),
-            ("Objetivo", "Objetivo (km)", 12, "N0"), ("Restantes", "Restan (km)", 11, "N0"),
-            ("Base", "Base del cálculo", 14, null));
+            ("Placa", "Placa", null), ("Servicio", "Servicio preventivo", null),
+            ("Estado", "Estado", null), ("Actual", "Actual (km)", "N0"),
+            ("Objetivo", "Objetivo (km)", "N0"), ("Restantes", "Restan (km)", "N0"),
+            ("Base", "Base del cálculo", null));
 
         private readonly DataGridView dgvCola = CrearTabla("dgvCola",
-            ("Posicion", "Turno", 9, "N0"), ("OrdenId", "Orden", 10, null), ("Placa", "Placa", 14, null),
-            ("FechaEntrada", "Recepción", 23, "g"), ("Kilometraje", "Kilometraje", 13, "N0"),
-            ("FallaReportada", "Falla reportada", 31, null));
+            ("Posicion", "Turno", "N0"), ("OrdenId", "Orden", null), ("Placa", "Placa", null),
+            ("FechaEntrada", "Recepción", "g"), ("Kilometraje", "Kilometraje", "N0"),
+            ("FallaReportada", "Falla reportada", null));
 
         private ReporteAnalitico? reporte;
         private bool usarDatosMock;
@@ -45,6 +46,9 @@ namespace TallerMecanicoApp
         public UC_Reportes()
         {
             InitializeComponent();
+            DataGridViewHelper.Configurar(dgvRanking, ("TipoFalla", 160, 100f));
+            DataGridViewHelper.Configurar(dgvAlertas, ("Servicio", 175, 100f));
+            DataGridViewHelper.Configurar(dgvCola, ("FallaReportada", 175, 100f));
             ConstruirInterfaz();
             btnExportar.Enabled = false;
             btnSiguiente.Enabled = false;
@@ -319,20 +323,20 @@ namespace TallerMecanicoApp
         }
 
         private static DataGridView CrearTabla(string nombre,
-            params (string Propiedad, string Etiqueta, int Ancho, string? Formato)[] columnas)
+            params (string Propiedad, string Etiqueta, string? Formato)[] columnas)
         {
             var tabla = new DataGridView
             {
                 Name = nombre, Dock = DockStyle.Fill, ReadOnly = true, AutoGenerateColumns = false,
-                AllowUserToAddRows = false, AllowUserToDeleteRows = false, RowHeadersVisible = false,
+                AllowUserToAddRows = false, AllowUserToDeleteRows = false,
                 AllowUserToOrderColumns = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                BackgroundColor = Color.White, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+                BackgroundColor = Color.White
             };
-            foreach (var (propiedad, etiqueta, ancho, formato) in columnas)
+            foreach (var (propiedad, etiqueta, formato) in columnas)
             {
                 var columna = new DataGridViewTextBoxColumn
                 {
-                    DataPropertyName = propiedad, HeaderText = etiqueta, FillWeight = ancho,
+                    DataPropertyName = propiedad, HeaderText = etiqueta,
                     SortMode = DataGridViewColumnSortMode.NotSortable
                 };
                 if (formato is not null)

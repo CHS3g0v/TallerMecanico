@@ -1,5 +1,6 @@
 using TallerMecanicoApp.Models;
 using TallerMecanicoApp.Repositories;
+using TallerMecanicoApp.Helpers;
 
 namespace TallerMecanicoApp;
 
@@ -19,10 +20,10 @@ public sealed class FrmDetalleOrden : Form
         Multiline = true, MaxLength = 2000, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Enabled = false
     };
 
-    private readonly DataGridView dgvFallas = CrearGrilla();
-    private readonly DataGridView dgvManoObra = CrearGrilla();
-    private readonly DataGridView dgvRefacciones = CrearGrilla();
-    private readonly DataGridView dgvMantenimientos = CrearGrilla();
+    private readonly DataGridView dgvFallas = CrearGrilla(("Componente", 145, 36f), ("Descripción", 190, 64f));
+    private readonly DataGridView dgvManoObra = CrearGrilla(("Trabajo", 175, 65f), ("Falla", 130, 35f));
+    private readonly DataGridView dgvRefacciones = CrearGrilla(("Refacción", 155, 58f), ("Falla", 130, 42f));
+    private readonly DataGridView dgvMantenimientos = CrearGrilla(("Servicio", 170, 100f));
     private readonly ComboBox cmbSistema = CrearCombo(145);
     private readonly ComboBox cmbTipoFalla = CrearCombo(135);
     private readonly TextBox txtComponente = new() { MaxLength = 160, Width = 155 };
@@ -41,6 +42,7 @@ public sealed class FrmDetalleOrden : Form
     private readonly Button btnAgregarFalla = CrearBoton("Agregar falla");
     private readonly Button btnAgregarManoObra = CrearBoton("Agregar trabajo");
     private readonly Button btnAgregarRefaccion = CrearBoton("Consumir refacción");
+    private readonly Button btnPedirRefaccion = CrearBoton("+ PEDIR REFACCIÓN");
     private readonly Button btnRegistrarServicio = CrearBoton("Registrar servicio");
     private readonly Button btnAvanzar = CrearBoton("Avanzar estado");
 
@@ -68,11 +70,13 @@ public sealed class FrmDetalleOrden : Form
         btnAgregarFalla.Click += (_, _) => AgregarFalla();
         btnAgregarManoObra.Click += (_, _) => AgregarManoObra();
         btnAgregarRefaccion.Click += (_, _) => AgregarRefaccion();
+        btnPedirRefaccion.Click += (_, _) => PedirRefaccion((cmbRefaccion.SelectedItem as RefaccionInventario)?.Id, 1);
         btnRegistrarServicio.Click += (_, _) => RegistrarMantenimiento();
         btnAvanzar.Click += (_, _) => AvanzarEstado();
+        cmbRefaccion.ValueMember = nameof(RefaccionInventario.Id);
         cmbRefaccion.SelectedIndexChanged += (_, _) =>
         {
-            if (cmbRefaccion.SelectedItem is RefaccionDisponible pieza)
+            if (cmbRefaccion.SelectedItem is RefaccionInventario pieza)
             {
                 numPrecio.Value = pieza.PrecioVenta;
             }
@@ -106,9 +110,12 @@ public sealed class FrmDetalleOrden : Form
             ("Descripción opcional", txtDescripcionFalla))));
         tabs.TabPages.Add(CrearPagina("Mano de obra", dgvManoObra, CrearEditor(btnAgregarManoObra,
             ("Trabajo realizado", txtTrabajo), ("Costo", numCosto), ("Falla vinculada", cmbFallaManoObra))));
-        tabs.TabPages.Add(CrearPagina("Refacciones", dgvRefacciones, CrearEditor(btnAgregarRefaccion,
+        var editorRefacciones = CrearEditor(btnAgregarRefaccion,
             ("Refacción en almacén", cmbRefaccion), ("Cantidad", numCantidad), ("Precio unitario", numPrecio),
-            ("Falla vinculada", cmbFallaRefaccion))));
+            ("Falla vinculada", cmbFallaRefaccion));
+        btnPedirRefaccion.Margin = btnAgregarRefaccion.Margin;
+        editorRefacciones.Controls.Add(btnPedirRefaccion);
+        tabs.TabPages.Add(CrearPagina("Refacciones", dgvRefacciones, editorRefacciones));
         tabs.TabPages.Add(CrearPagina("Mantenimiento", dgvMantenimientos, CrearEditor(btnRegistrarServicio,
             ("Regla aplicable", cmbRegla), ("Kilometraje", numKilometraje))));
         vista.Controls.Add(tabs, 0, 1);
@@ -247,7 +254,7 @@ public sealed class FrmDetalleOrden : Form
         Vincular(cmbFallaManoObra, opcionesFalla, nameof(FallaOpcional.Etiqueta));
         Vincular(cmbFallaRefaccion, opcionesFalla.ToList(), nameof(FallaOpcional.Etiqueta));
 
-        Vincular(cmbRefaccion, inventario.ObtenerDisponibles(), nameof(RefaccionDisponible.Etiqueta));
+        Vincular(cmbRefaccion, inventario.ObtenerCatalogo(), nameof(RefaccionInventario.Etiqueta));
         numKilometraje.Minimum = datos.KilometrajeEntrada;
     }
 
@@ -279,10 +286,11 @@ public sealed class FrmDetalleOrden : Form
     [
         txtDiagnostico, btnGuardarDiagnostico, cmbSistema, cmbTipoFalla, txtComponente, txtDescripcionFalla,
         btnAgregarFalla, txtTrabajo, numCosto, cmbFallaManoObra, btnAgregarManoObra, cmbRefaccion, numCantidad,
-        numPrecio, cmbFallaRefaccion, btnAgregarRefaccion, cmbRegla, numKilometraje, btnRegistrarServicio, btnAvanzar
+        numPrecio, cmbFallaRefaccion, btnAgregarRefaccion, btnPedirRefaccion,
+        cmbRegla, numKilometraje, btnRegistrarServicio, btnAvanzar
     ];
 
-    private bool Guardar(Action accion, bool conservarDiagnostico = true)
+    private bool Guardar(Action accion, bool conservarDiagnostico = true, Action? alFaltarStock = null)
     {
         if (orden is null || orden.Estado == EstadoOrden.Entregado)
         {
@@ -295,6 +303,11 @@ public sealed class FrmDetalleOrden : Form
             HayCambios = true;
             CargarDetalle(conservarDiagnostico);
             return true;
+        }
+        catch (StockInsuficienteException) when (alFaltarStock is not null)
+        {
+            alFaltarStock();
+            return false;
         }
         catch (Exception ex)
         {
@@ -326,17 +339,44 @@ public sealed class FrmDetalleOrden : Form
 
     private void AgregarRefaccion()
     {
-        if (cmbRefaccion.SelectedItem is not RefaccionDisponible refaccion)
+        if (cmbRefaccion.SelectedItem is not RefaccionInventario refaccion)
         {
             return;
         }
 
+        int cantidad = (int)numCantidad.Value;
+        if (cantidad > refaccion.Stock)
+        {
+            PedirRefaccion(refaccion.Id, cantidad - refaccion.Stock);
+            return;
+        }
+
         // La transacción vuelve a comprobar las existencias actuales en la base de datos.
-        if (Guardar(() => ordenes.AgregarRefaccion(ordenId, new LineaRefaccion(refaccion.Id, (int)numCantidad.Value,
-            numPrecio.Value, (cmbFallaRefaccion.SelectedItem as FallaOpcional)?.Id))))
+        if (Guardar(() => ordenes.AgregarRefaccion(ordenId, new LineaRefaccion(refaccion.Id, cantidad,
+            numPrecio.Value, (cmbFallaRefaccion.SelectedItem as FallaOpcional)?.Id)),
+            alFaltarStock: () => PedirRefaccion(refaccion.Id, cantidad)))
         {
             numCantidad.Value = 1;
         }
+    }
+
+    private void PedirRefaccion(int? refaccionId, int cantidad)
+    {
+        if (orden is null || orden.Estado == EstadoOrden.Entregado)
+        {
+            return;
+        }
+
+        using var formulario = new FrmPedirRefaccion(refaccionId, cantidad, ordenId);
+        formulario.InventarioActualizado += (_, _) =>
+        {
+            CargarDetalle();
+            if (formulario.UltimaRefaccionRecibidaId is int recibida)
+            {
+                cmbRefaccion.SelectedValue = recibida;
+            }
+        };
+        formulario.ShowDialog(this);
     }
 
     private void RegistrarMantenimiento()
@@ -387,12 +427,16 @@ public sealed class FrmDetalleOrden : Form
 
     private static Button CrearBoton(string texto) => new() { Text = texto, AutoSize = true, Enabled = false };
 
-    private static DataGridView CrearGrilla() => new()
+    private static DataGridView CrearGrilla(params (string Campo, int AnchoMinimo, float Peso)[] flexibles)
     {
-        Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false,
-        RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = SystemColors.Window
-    };
+        var grilla = new DataGridView
+        {
+            Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = SystemColors.Window
+        };
+        DataGridViewHelper.Configurar(grilla, flexibles);
+        return grilla;
+    }
 
     private sealed record FallaOpcional(int? Id, string Etiqueta);
 }

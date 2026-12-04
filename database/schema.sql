@@ -85,6 +85,7 @@ BEGIN TRY
         RefaccionID INT IDENTITY(1,1) PRIMARY KEY,
         CodigoRefaccion NVARCHAR(50) NOT NULL CHECK (LEN(LTRIM(CodigoRefaccion)) > 0),
         Nombre NVARCHAR(160) NOT NULL CHECK (LEN(LTRIM(Nombre)) > 0),
+        Categoria NVARCHAR(80) NOT NULL CONSTRAINT DF_Inventario_Categoria DEFAULT (N'Motor y Afinación'),
         StockActual INT NOT NULL CHECK (StockActual >= 0),
         PrecioCompra DECIMAL(12,2) NOT NULL CHECK (PrecioCompra >= 0),
         PrecioVenta DECIMAL(12,2) NOT NULL CHECK (PrecioVenta >= 0),
@@ -193,9 +194,9 @@ BEGIN TRY
     DECLARE @ReglaNissan INT = CONVERT(INT, SCOPE_IDENTITY());
 
     -- El stock inicial de demo representa las existencias después de las órdenes históricas.
-    INSERT INTO dbo.Inventario (CodigoRefaccion, Nombre, StockActual, PrecioCompra, PrecioVenta, Ubicacion) VALUES
-        (N'DEMO-MANG', N'Manguera del radiador', 8, 250.00, 350.00, N'A1'),
-        (N'DEMO-TERM', N'Terminal de batería', 18, 32.00, 50.00, N'A2');
+    INSERT INTO dbo.Inventario (CodigoRefaccion, Nombre, Categoria, StockActual, PrecioCompra, PrecioVenta, Ubicacion) VALUES
+        (N'DEMO-MANG', N'Manguera del radiador', N'Sistema de Enfriamiento', 8, 250.00, 350.00, N'A1'),
+        (N'DEMO-TERM', N'Terminal de batería', N'Sistema Eléctrico', 18, 32.00, 50.00, N'A2');
 
     DECLARE @Manguera INT = (SELECT RefaccionID FROM dbo.Inventario WHERE CodigoRefaccion = N'DEMO-MANG');
     DECLARE @Terminal INT = (SELECT RefaccionID FROM dbo.Inventario WHERE CodigoRefaccion = N'DEMO-TERM');

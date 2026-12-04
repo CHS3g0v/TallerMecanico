@@ -1,5 +1,6 @@
 ﻿using System.Data;
 using TallerMecanicoApp.Repositories;
+using TallerMecanicoApp.Helpers;
 
 namespace TallerMecanicoApp
 {
@@ -47,12 +48,12 @@ namespace TallerMecanicoApp
             dgvOrdenes.Size = new Size(Width - 60, Height - 165);
             dgvOrdenes.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvOrdenes.BackgroundColor = Color.White;
-            dgvOrdenes.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            DataGridViewHelper.Configurar(dgvOrdenes,
+                ("Cliente", 120, 35f), ("Falla Reportada", 175, 65f));
             dgvOrdenes.ReadOnly = true;
             dgvOrdenes.AllowUserToAddRows = false;
             dgvOrdenes.MultiSelect = false;
             dgvOrdenes.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvOrdenes.RowHeadersVisible = false;
             dgvOrdenes.SelectionChanged += (_, _) => btnAbrirDetalle.Enabled = dgvOrdenes.CurrentRow is not null;
             dgvOrdenes.CellDoubleClick += (_, e) =>
             {
